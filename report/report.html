@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BlindReel Report</title>
+  <link rel="stylesheet" href="report.css">
+</head>
+<body>
+  <div class="page">
+    <header class="top-bar">
+      <div class="identity">
+        <div class="brand-row">
+          <span class="brand">BlindReel</span>
+          <select id="profile-select" class="profile-select" aria-label="Switch profile" hidden></select>
+        </div>
+        <h1 id="profile-heading" class="profile-heading">@profile</h1>
+        <p id="profile-counts" class="profile-counts">0 rated of 0 seen</p>
+      </div>
+
+      <div class="actions" role="toolbar" aria-label="Report actions">
+        <button id="copy-report-btn" type="button" class="btn">Copy report</button>
+        <button id="download-csv-btn" type="button" class="btn">Download CSV</button>
+        <button id="backup-json-btn" type="button" class="btn">Backup (JSON)</button>
+        <button id="import-json-btn" type="button" class="btn">Import backup</button>
+        <input id="import-file-input" type="file" accept=".json,application/json" hidden>
+        <button id="clear-profile-btn" type="button" class="btn btn-danger">Clear this profile's data</button>
+        <button id="cancel-clear-btn" type="button" class="btn" hidden>Cancel</button>
+      </div>
+    </header>
+
+    <div id="feedback-banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+    <main id="report-main" class="main">
+      <section id="empty-state" class="card empty-state" hidden>
+        <h2>No rated reels yet</h2>
+        <p id="empty-state-text">Open instagram.com with Blind mode on, watch a reel, and rate it 1–5 to build your report.</p>
+      </section>
+
+      <section id="ranking-section" class="section" hidden>
+        <div class="section-header">
+          <div>
+            <h2>Your ranking</h2>
+            <p class="section-sub">Sorted by your blind score before seeing any numbers.</p>
+          </div>
+          <button id="reveal-btn" type="button" class="btn btn-primary btn-lg" aria-pressed="false">
+            Reveal numbers
+          </button>
+        </div>
+
+        <ol id="ranking-list" class="ranking-list"></ol>
+      </section>
+
+      <section id="match-section" class="card match-card" hidden>
+        <div class="match-header">
+          <div>
+            <h2>Match summary</h2>
+            <p id="primary-metric-label" class="section-sub"></p>
+          </div>
+        </div>
+        <div id="match-body"></div>
+      </section>
+
+      <section id="insights-section" class="card insights-card" hidden>
+        <h2>What works</h2>
+        <p id="insights-summary" class="section-sub"></p>
+        <div id="insights-bars" class="insights-bars"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="../lib/storage.js"></script>
+  <script src="report.js"></script>
+</body>
+</html>

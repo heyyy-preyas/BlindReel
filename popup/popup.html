@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BlindReel</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <span class="brand">BlindReel</span>
+    </header>
+
+    <section class="card">
+      <div class="toggle-row">
+        <div class="label-group">
+          <label for="blind-toggle" class="toggle-label">Blind mode</label>
+          <p class="description">Hide likes, comments, shares, saves and views.</p>
+        </div>
+        <label class="switch" aria-label="Toggle Blind mode">
+          <input id="blind-toggle" type="checkbox">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <p class="profile-stats" id="profile-stats">Open a profile to start rating.</p>
+
+    <div class="report-actions">
+      <button id="open-report-btn" type="button" class="report-btn" disabled>Open report</button>
+      <p id="report-helper" class="helper-text" hidden>Rate at least 1 reel on this profile to open its report.</p>
+    </div>
+
+    <footer class="footer-row">
+      <span class="status" id="tab-status">Checking tab...</span>
+      <button id="open-all-btn" type="button" class="footer-link">Backup / all profiles</button>
+    </footer>
+  </main>
+
+  <script src="../lib/storage.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
