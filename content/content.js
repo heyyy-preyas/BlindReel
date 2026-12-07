@@ -3,18 +3,22 @@
 
   const CFG = window.BLINDREEL_CONFIG;
   const Storage = window.BlindReelStorage;
+  const Analysis = window.BlindReelAnalysis;
   const Capture = window.BlindReelCapture;
   const Rating = window.BlindReelRating;
+  const Compare = window.BlindReelCompare;
   if (!CFG) return;
 
   let blindMode = false;
   let observer = null;
   let scanTimer = null;
   let lastUrl = location.href;
-  let lastProfileUsername = null;
+  let stickyReviewedProfile = null;
   let currentContext = {
-    username: "unknown",
+    reviewedProfile: CFG.context.unassignedKey,
+    owner: "",
     profileUsername: null,
+    isProfile: false,
     reelId: null,
     url: location.href
   };
@@ -139,9 +143,11 @@
 
   function isOwnNode(node) {
     if (!node || node.nodeType !== Node.ELEMENT_NODE) return false;
-    if (node.id === CFG.ui.overlayHostId) return true;
+    if (node.id === CFG.ui.overlayHostId || node.id === CFG.ui.compareHostId) return true;
     if (node.classList && node.classList.contains(CFG.ui.gridBadgeClass)) return true;
-    if (node.closest && node.closest(`#${CFG.ui.overlayHostId}`)) return true;
+    if (node.closest && (node.closest(`#${CFG.ui.overlayHostId}`) || node.closest(`#${CFG.ui.compareHostId}`))) {
+      return true;
+    }
     return false;
   }
 
@@ -158,28 +164,20 @@
     return true;
   }
 
-  function extractOwnerUsername() {
-    const dialog = document.querySelector('div[role="dialog"]');
-    const scopes = dialog ? [dialog] : [document];
-
-    for (const scope of scopes) {
-      for (const selector of CFG.context.ownerLinkSelectors) {
-        const links = scope.querySelectorAll(selector);
-        for (const link of links) {
-          const href = link.getAttribute("href") || "";
-          const match = href.match(/^\/([A-Za-z0-9._]{1,30})\/?$/);
-          if (!match) continue;
-          const seg = match[1];
-          if (CFG.context.nonProfileSegments.includes(seg.toLowerCase())) continue;
-          return seg;
-        }
+  function extractPostOwner() {
+    for (const selector of CFG.context.postHeaderOwnerSelectors) {
+      const links = document.querySelectorAll(selector);
+      for (const link of links) {
+        if (link.closest(CFG.context.excludedNavSelectors)) continue;
+        const href = link.getAttribute("href") || "";
+        const match = href.match(/^\/([A-Za-z0-9._]{1,30})\/?$/);
+        if (!match) continue;
+        const seg = match[1];
+        if (CFG.context.nonProfileSegments.includes(seg.toLowerCase())) continue;
+        return seg;
       }
     }
-
-    if (dialog && lastProfileUsername) {
-      return lastProfileUsername;
-    }
-    return "unknown";
+    return "";
   }
 
   function detectContext() {
@@ -188,11 +186,13 @@
 
     if (reelMatch) {
       const reelId = reelMatch[1];
-      const username = extractOwnerUsername();
-      const dialogOpen = Boolean(document.querySelector('div[role="dialog"]'));
+      const owner = extractPostOwner();
+      const reviewedProfile = stickyReviewedProfile || owner || CFG.context.unassignedKey;
       return {
-        username,
-        profileUsername: dialogOpen ? lastProfileUsername : null,
+        reviewedProfile,
+        owner,
+        profileUsername: stickyReviewedProfile,
+        isProfile: false,
         reelId,
         url: location.href
       };
@@ -202,19 +202,25 @@
     if (profileMatch) {
       const seg = profileMatch[1];
       if (!CFG.context.nonProfileSegments.includes(seg.toLowerCase())) {
-        lastProfileUsername = seg;
+        stickyReviewedProfile = seg;
         return {
-          username: seg,
+          reviewedProfile: seg,
+          owner: seg,
           profileUsername: seg,
+          isProfile: true,
           reelId: null,
           url: location.href
         };
       }
     }
 
+    // Non-profile, non-reel route (e.g. Home feed, Explore, Direct)
+    stickyReviewedProfile = null;
     return {
-      username: "unknown",
+      reviewedProfile: CFG.context.unassignedKey,
+      owner: "",
       profileUsername: null,
+      isProfile: false,
       reelId: null,
       url: location.href
     };
@@ -227,35 +233,64 @@
     }
   }
 
-  async function updateGridBadges(profileUsername) {
-    if (!blindMode || !profileUsername || !Storage) {
+  function getExactGridReelId(tile) {
+    if (!tile || !tile.href) return null;
+    if (tile.closest('div[role="dialog"], article, nav, aside')) return null;
+    const commentContainer = tile.closest(CFG.context.commentContainerSelectors);
+    if (commentContainer) return null;
+    try {
+      const url = new URL(tile.href, location.origin);
+      const match = url.pathname.match(CFG.context.exactReelAnchorRegex);
+      return match ? match[1] : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  async function updateGridBadges(ctx) {
+    if (!blindMode || !ctx || !ctx.isProfile || !ctx.profileUsername || !Storage) {
       clearGridBadges();
       return;
     }
 
-    const profile = await Storage.getProfile(profileUsername);
+    const profile = await Storage.getProfile(ctx.profileUsername);
     if (!blindMode) return;
+
+    const revealed = Rating && Rating.isSessionRevealed();
+    let perfRankMap = null;
+    if (revealed && Analysis) {
+      const rated = Object.entries(profile.reels)
+        .filter(([, r]) => r && typeof r.score === "number")
+        .map(([reelId, r]) => ({ reelId, ...r }));
+      const analysis = Analysis.analyzeProfile(rated);
+      if (analysis.ready) perfRankMap = analysis.perfRankMap;
+    }
 
     const tiles = document.querySelectorAll(CFG.selectors.gridTileLinks);
     for (const tile of tiles) {
-      const href = tile.getAttribute("href") || "";
-      const match = href.match(CFG.context.reelPathRegex);
-      if (!match) continue;
-
-      const reelId = match[1];
-      const reel = profile.reels[reelId];
       const existingBadge = tile.querySelector(`.${CFG.ui.gridBadgeClass}`);
+      const reelId = getExactGridReelId(tile);
+      if (!reelId) {
+        if (existingBadge) existingBadge.remove();
+        continue;
+      }
 
+      const reel = profile.reels[reelId];
       if (reel && typeof reel.score === "number") {
+        const perfRank = perfRankMap ? perfRankMap.get(reelId) : null;
+        const label = revealed
+          ? (perfRank ? `You ${reel.score} · #${perfRank}` : `You ${reel.score}`)
+          : String(reel.score);
+
         if (existingBadge) {
-          if (existingBadge.textContent !== String(reel.score)) {
-            existingBadge.textContent = String(reel.score);
+          if (existingBadge.textContent !== label) {
+            existingBadge.textContent = label;
           }
         } else {
           const badge = document.createElement("span");
           badge.className = CFG.ui.gridBadgeClass;
           badge.setAttribute("aria-hidden", "true");
-          badge.textContent = String(reel.score);
+          badge.textContent = label;
           tile.appendChild(badge);
         }
       } else if (existingBadge) {
@@ -286,8 +321,10 @@
       if (currentContext.reelId) {
         Capture.captureActiveReel(currentContext);
       }
-      if (currentContext.profileUsername) {
+      if (currentContext.isProfile && currentContext.profileUsername) {
         Capture.captureProfileGrid(currentContext.profileUsername);
+      } else {
+        Capture.stopGridObserver();
       }
     }
 
@@ -296,14 +333,20 @@
       if (Rating) {
         Rating.updateContext(currentContext, true);
       }
-      if (currentContext.profileUsername) {
-        updateGridBadges(currentContext.profileUsername);
+      if (Compare) {
+        Compare.updateCompare(currentContext, true);
+      }
+      if (currentContext.isProfile && currentContext.profileUsername) {
+        updateGridBadges(currentContext);
       } else {
         clearGridBadges();
       }
     } else {
       if (Rating) {
         Rating.updateContext(currentContext, false);
+      }
+      if (Compare) {
+        Compare.updateCompare(currentContext, false);
       }
       clearGridBadges();
     }
@@ -338,7 +381,11 @@
   }
 
   function setBlindMode(enabled) {
-    blindMode = Boolean(enabled);
+    const next = Boolean(enabled);
+    if (next !== blindMode && Rating) {
+      Rating.setSessionRevealed(false);
+    }
+    blindMode = next;
     document.documentElement.classList.toggle(CFG.rootClass, blindMode);
 
     if (!blindMode) {
@@ -351,14 +398,25 @@
   }
 
   function setupListeners() {
+    if (Rating) {
+      Rating.onSessionRevealChange(() => {
+        if (blindMode && currentContext.isProfile) {
+          updateGridBadges(currentContext);
+        }
+      });
+    }
+
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== "local") return;
       if (Object.prototype.hasOwnProperty.call(changes, "blindMode")) {
         setBlindMode(changes.blindMode.newValue);
       }
       if (Object.prototype.hasOwnProperty.call(changes, "blindreel_data")) {
-        if (blindMode && currentContext.profileUsername) {
-          updateGridBadges(currentContext.profileUsername);
+        if (blindMode && currentContext.isProfile) {
+          updateGridBadges(currentContext);
+        }
+        if (blindMode && Compare) {
+          Compare.updateCompare(currentContext, true);
         }
       }
     });
@@ -368,7 +426,7 @@
         sendResponse({
           active: true,
           blindMode,
-          profileUsername: currentContext.profileUsername || lastProfileUsername || null
+          profileUsername: currentContext.profileUsername || stickyReviewedProfile || null
         });
       }
     });

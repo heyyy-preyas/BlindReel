@@ -5,7 +5,7 @@
   --muted: #71717a;
   --border: #e4e4e7;
   --track: #d4d4d8;
-  --accent: #18181b;
+  --accent: #4f46e5;
   --thumb: #ffffff;
   --status-active: #16a34a;
 }
@@ -18,10 +18,14 @@
     --muted: #a1a1aa;
     --border: #3f3f46;
     --track: #52525b;
-    --accent: #f43f5e;
+    --accent: #6366f1;
     --thumb: #ffffff;
     --status-active: #4ade80;
   }
+}
+
+[hidden] {
+  display: none !important;
 }
 
 * {

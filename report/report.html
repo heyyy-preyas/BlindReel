@@ -16,16 +16,35 @@
         </div>
         <h1 id="profile-heading" class="profile-heading">@profile</h1>
         <p id="profile-counts" class="profile-counts">0 rated of 0 seen</p>
+        <p id="coverage-line" class="coverage-line" hidden></p>
       </div>
 
       <div class="actions" role="toolbar" aria-label="Report actions">
-        <button id="copy-report-btn" type="button" class="btn">Copy report</button>
-        <button id="download-csv-btn" type="button" class="btn">Download CSV</button>
-        <button id="backup-json-btn" type="button" class="btn">Backup (JSON)</button>
-        <button id="import-json-btn" type="button" class="btn">Import backup</button>
-        <input id="import-file-input" type="file" accept=".json,application/json" hidden>
-        <button id="clear-profile-btn" type="button" class="btn btn-danger">Clear this profile's data</button>
-        <button id="cancel-clear-btn" type="button" class="btn" hidden>Cancel</button>
+        <div class="menu-wrap">
+          <button id="export-menu-btn" type="button" class="btn" aria-haspopup="menu" aria-expanded="false">
+            Export ▾
+          </button>
+          <div id="export-menu" class="menu-popover" role="menu" hidden>
+            <button id="copy-report-btn" type="button" class="menu-item" role="menuitem">Copy report</button>
+            <button id="download-csv-btn" type="button" class="menu-item" role="menuitem">Download CSV</button>
+            <hr class="menu-sep">
+            <button id="backup-json-btn" type="button" class="menu-item" role="menuitem">Backup (JSON)</button>
+            <button id="import-json-btn" type="button" class="menu-item" role="menuitem">Import backup</button>
+          </div>
+          <input id="import-file-input" type="file" accept=".json,application/json" hidden>
+        </div>
+
+        <div class="menu-wrap">
+          <button id="more-menu-btn" type="button" class="btn" aria-label="More profile actions" aria-haspopup="menu" aria-expanded="false">
+            ⋯
+          </button>
+          <div id="more-menu" class="menu-popover" role="menu" hidden>
+            <button id="cleanup-empty-btn" type="button" class="menu-item" role="menuitem">Clean up empty profiles</button>
+            <hr class="menu-sep">
+            <button id="clear-profile-btn" type="button" class="menu-item menu-danger" role="menuitem">Clear this profile's data</button>
+            <button id="cancel-clear-btn" type="button" class="menu-item" role="menuitem" hidden>Cancel clear</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -43,22 +62,54 @@
             <h2>Your ranking</h2>
             <p class="section-sub">Sorted by your blind score before seeing any numbers.</p>
           </div>
-          <button id="reveal-btn" type="button" class="btn btn-primary btn-lg" aria-pressed="false">
-            Reveal numbers
-          </button>
+          <div class="ranking-controls">
+            <div id="sort-toggle" class="segmented" role="group" aria-label="Sort ranking" hidden>
+              <button id="sort-score-btn" type="button" class="seg-btn is-active" aria-pressed="true">By your score</button>
+              <button id="sort-perf-btn" type="button" class="seg-btn" aria-pressed="false">By performance</button>
+            </div>
+            <button id="reveal-btn" type="button" class="btn btn-primary btn-lg" aria-pressed="false">
+              Reveal numbers
+            </button>
+          </div>
         </div>
 
-        <ol id="ranking-list" class="ranking-list"></ol>
+        <div id="ranking-list-wrap">
+          <ol id="ranking-list" class="ranking-list"></ol>
+        </div>
+
+        <div id="comparison-table-wrap" class="table-wrap" hidden>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Your rank</th>
+                <th>Reel</th>
+                <th>Score</th>
+                <th>Tags</th>
+                <th class="num">Views</th>
+                <th class="num">Likes</th>
+                <th class="num">Comments</th>
+                <th class="num">Perf rank</th>
+                <th>Match</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-tbody"></tbody>
+          </table>
+        </div>
       </section>
 
       <section id="match-section" class="card match-card" hidden>
         <div class="match-header">
           <div>
-            <h2>Match summary</h2>
+            <h2>Reviewer accuracy</h2>
             <p id="primary-metric-label" class="section-sub"></p>
           </div>
         </div>
         <div id="match-body"></div>
+      </section>
+
+      <section id="perf-breakdown-section" class="card insights-card" hidden>
+        <h2>Performance breakdown</h2>
+        <div id="perf-breakdown-body" class="breakdown-grid"></div>
       </section>
 
       <section id="insights-section" class="card insights-card" hidden>
@@ -70,6 +121,7 @@
   </div>
 
   <script src="../lib/storage.js"></script>
+  <script src="../lib/analysis.js"></script>
   <script src="report.js"></script>
 </body>
 </html>

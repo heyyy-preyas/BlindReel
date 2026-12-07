@@ -11,7 +11,7 @@
       invisible: "invisible",
       collapse: "collapse"
     },
-    debounceMs: 100,
+    debounceMs: 150,
     maxTextLength: 120,
 
     selectors: {
@@ -70,9 +70,10 @@
       ]
     },
 
-    // Phase 2: Context detection, silent metric capture, and rating UI config
+    // Phase 2 & 3: Context detection, silent metric capture, and rating/compare UI config
     ui: {
       overlayHostId: "blindreel-rating-host",
+      compareHostId: "blindreel-compare-host",
       gridBadgeClass: "blindreel-grid-badge",
       collapsedStorageKey: "blindreel_collapsed",
       tags: ["Hook", "Pacing", "Audio", "Caption", "Visuals"]
@@ -80,28 +81,35 @@
 
     context: {
       reelPathRegex: /^\/(?:reels?|p)\/([A-Za-z0-9_-]+)/,
+      exactReelAnchorRegex: /^\/(?:reels?|p)\/([A-Za-z0-9_-]+)\/?$/,
       profilePathRegex: /^\/([A-Za-z0-9._]{1,30})(?:\/(?:reels|tagged|saved|channel))?\/?$/,
+      unassignedKey: "_unassigned",
       nonProfileSegments: [
         "reel", "reels", "p", "explore", "direct", "accounts",
         "stories", "notifications", "settings", "about", "legal",
         "privacy", "terms", "api", "static", "developer", "nametag"
       ],
-      ownerLinkSelectors: [
+      postHeaderOwnerSelectors: [
         'div[role="dialog"] header a[href^="/"]',
         'article header a[href^="/"]',
-        'header a[href^="/"]',
-        'a[role="link"][href^="/"]'
-      ]
+        'main header a[href^="/"]'
+      ],
+      excludedNavSelectors: 'nav, aside',
+      commentContainerSelectors: 'ul, [role="list"], [aria-label*="comment" i]',
+      commentLinkRegex: /\/c\/\d+/i,
+      replyLabelRegex: /^reply$/i
     },
 
     capture: {
       likeIconLabels: [/^like$/i, /^unlike$/i],
       commentIconLabels: [/^comment$/i],
       viewIconLabels: [/^play$/i, /^views?(\s+count)?$/i],
+      actionBarIcons: 'svg[aria-label="Like"], svg[aria-label="Unlike"], svg[aria-label="Comment"]',
       likePhrase: /([\d,]+(?:\.\d+)?\s*[KMB]?)\s+likes?\b/i,
       viewPhrase: /([\d,]+(?:\.\d+)?\s*[KMB]?)\s+(?:views?|plays?)\b/i,
       commentPhrase: /(?:view\s+all\s+|see\s+)?([\d,]+(?:\.\d+)?\s*[KMB]?)\s+comments?\b/i,
-      likedByOthersPhrase: /\band\s+([\d,]+(?:\.\d+)?\s*[KMB]?)\s+others?\b/i
+      likedByOthersPhrase: /\band\s+([\d,]+(?:\.\d+)?\s*[KMB]?)\s+others?\b/i,
+      captionSelectors: 'div[role="dialog"] h1, article h1, div[role="dialog"] span[dir="auto"], article span[dir="auto"]'
     }
   };
 })();

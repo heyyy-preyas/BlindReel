@@ -9,6 +9,9 @@
   "host_permissions": [
     "https://www.instagram.com/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
       "matches": [
@@ -19,6 +22,7 @@
       ],
       "js": [
         "lib/storage.js",
+        "lib/analysis.js",
         "content/selectors.js",
         "content/capture.js",
         "content/rating.js",

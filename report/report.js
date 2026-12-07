@@ -2,37 +2,53 @@
   "use strict";
 
   const Storage = window.BlindReelStorage;
+  const Analysis = window.BlindReelAnalysis;
 
   const els = {
     profileSelect: document.getElementById("profile-select"),
     profileHeading: document.getElementById("profile-heading"),
     profileCounts: document.getElementById("profile-counts"),
+    coverageLine: document.getElementById("coverage-line"),
+    exportMenuBtn: document.getElementById("export-menu-btn"),
+    exportMenu: document.getElementById("export-menu"),
+    moreMenuBtn: document.getElementById("more-menu-btn"),
+    moreMenu: document.getElementById("more-menu"),
     copyBtn: document.getElementById("copy-report-btn"),
     csvBtn: document.getElementById("download-csv-btn"),
     backupBtn: document.getElementById("backup-json-btn"),
     importBtn: document.getElementById("import-json-btn"),
     importInput: document.getElementById("import-file-input"),
+    cleanupBtn: document.getElementById("cleanup-empty-btn"),
     clearBtn: document.getElementById("clear-profile-btn"),
     cancelClearBtn: document.getElementById("cancel-clear-btn"),
     banner: document.getElementById("feedback-banner"),
     emptyState: document.getElementById("empty-state"),
     emptyStateText: document.getElementById("empty-state-text"),
     rankingSection: document.getElementById("ranking-section"),
+    sortToggle: document.getElementById("sort-toggle"),
+    sortScoreBtn: document.getElementById("sort-score-btn"),
+    sortPerfBtn: document.getElementById("sort-perf-btn"),
     revealBtn: document.getElementById("reveal-btn"),
+    rankingListWrap: document.getElementById("ranking-list-wrap"),
     rankingList: document.getElementById("ranking-list"),
+    comparisonTableWrap: document.getElementById("comparison-table-wrap"),
+    comparisonTbody: document.getElementById("comparison-tbody"),
     matchSection: document.getElementById("match-section"),
     primaryMetricLabel: document.getElementById("primary-metric-label"),
     matchBody: document.getElementById("match-body"),
+    perfBreakdownSection: document.getElementById("perf-breakdown-section"),
+    perfBreakdownBody: document.getElementById("perf-breakdown-body"),
     insightsSection: document.getElementById("insights-section"),
     insightsSummary: document.getElementById("insights-summary"),
     insightsBars: document.getElementById("insights-bars")
   };
 
   let currentUsername = null;
-  let allProfiles = [];
+  let visibleProfiles = [];
   let ratedReels = [];
   let totalSeen = 0;
   let isRevealed = false;
+  let sortMode = "score"; // "score" | "perf"
   let confirmingClear = false;
   let bannerTimer = null;
 
@@ -53,6 +69,16 @@
     return n.toLocaleString();
   }
 
+  function formatReelLabel(reel) {
+    if (reel.caption) return reel.caption;
+    const ts = reel.updatedAt || reel.createdAt;
+    if (ts) {
+      const d = new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      return `Reel · ${d}`;
+    }
+    return `Reel · ${reel.reelId.slice(0, 8)}`;
+  }
+
   function csvEscape(val) {
     const str = val === null || val === undefined ? "" : String(val);
     if (/[",\n\r]/.test(str)) {
@@ -61,139 +87,52 @@
     return str;
   }
 
-  function averageRanksDesc(values) {
-    const indexed = values.map((v, idx) => ({ v, idx }));
-    indexed.sort((a, b) => b.v - a.v);
-
-    const ranks = new Array(values.length);
-    let i = 0;
-    while (i < indexed.length) {
-      let j = i + 1;
-      while (j < indexed.length && indexed[j].v === indexed[i].v) {
-        j += 1;
-      }
-      const avgRank = (i + 1 + j) / 2;
-      for (let k = i; k < j; k += 1) {
-        ranks[indexed[k].idx] = avgRank;
-      }
-      i = j;
-    }
-    return ranks;
-  }
-
-  function spearmanPercent(scores, metrics) {
-    const n = scores.length;
-    if (n < 2) return 50;
-    const rx = averageRanksDesc(scores);
-    const ry = averageRanksDesc(metrics);
-
-    const meanX = rx.reduce((a, b) => a + b, 0) / n;
-    const meanY = ry.reduce((a, b) => a + b, 0) / n;
-
-    let num = 0;
-    let denX = 0;
-    let denY = 0;
-    for (let i = 0; i < n; i += 1) {
-      const dx = rx[i] - meanX;
-      const dy = ry[i] - meanY;
-      num += dx * dy;
-      denX += dx * dx;
-      denY += dy * dy;
-    }
-
-    const den = Math.sqrt(denX * denY);
-    if (den === 0) return 50;
-    const rho = Math.max(-1, Math.min(1, num / den));
-    return Math.round(((rho + 1) / 2) * 100);
-  }
-
-  function agreementLabel(pct) {
-    if (pct >= 70) return "Strong match";
-    if (pct >= 40) return "Mixed";
-    return "Your taste differs from the algorithm";
-  }
-
-  function computeMatchData() {
-    const withViews = ratedReels.filter((r) => typeof r.metrics?.views === "number");
-    const withLikes = ratedReels.filter((r) => typeof r.metrics?.likes === "number");
-
-    let metricKey = null;
-    if (withViews.length >= 3 && withViews.length >= withLikes.length) {
-      metricKey = "views";
-    } else if (withLikes.length >= 3) {
-      metricKey = "likes";
-    } else if (withViews.length >= 3) {
-      metricKey = "views";
-    }
-
-    if (!metricKey) {
-      return { ready: false };
-    }
-
-    const eligible = ratedReels.filter((r) => typeof r.metrics?.[metricKey] === "number");
-    const byMetric = [...eligible].sort((a, b) => b.metrics[metricKey] - a.metrics[metricKey]);
-    const perfRankMap = new Map();
-    byMetric.forEach((r, idx) => perfRankMap.set(r.reelId, idx + 1));
-
-    const byScore = [...eligible].sort((a, b) => b.score - a.score || (b.updatedAt || 0) - (a.updatedAt || 0));
-    const top3ScoreIds = new Set(byScore.slice(0, 3).map((r) => r.reelId));
-    const top3MetricIds = byMetric.slice(0, 3).map((r) => r.reelId);
-    const top3Overlap = top3MetricIds.filter((id) => top3ScoreIds.has(id)).length;
-
-    const pct = spearmanPercent(
-      eligible.map((r) => r.score),
-      eligible.map((r) => r.metrics[metricKey])
-    );
-
-    const half = Math.ceil(eligible.length / 2);
-    const hiddenGems = eligible
-      .filter((r) => r.score >= 4 && perfRankMap.get(r.reelId) > half)
-      .sort((a, b) => b.score - a.score || a.metrics[metricKey] - b.metrics[metricKey])
-      .slice(0, 3);
-
-    const numbersOverQuality = eligible
-      .filter((r) => r.score <= 2 && perfRankMap.get(r.reelId) <= half)
-      .sort((a, b) => b.metrics[metricKey] - a.metrics[metricKey] || a.score - b.score)
-      .slice(0, 3);
-
-    return {
-      ready: true,
-      metricKey,
-      perfRankMap,
-      top3Overlap,
-      pct,
-      label: agreementLabel(pct),
-      hiddenGems,
-      numbersOverQuality
-    };
+  function closeMenus() {
+    els.exportMenu.hidden = true;
+    els.exportMenuBtn.setAttribute("aria-expanded", "false");
+    els.moreMenu.hidden = true;
+    els.moreMenuBtn.setAttribute("aria-expanded", "false");
   }
 
   function renderProfileSelect() {
     els.profileSelect.innerHTML = "";
-    if (allProfiles.length <= 1) {
+    if (visibleProfiles.length <= 1) {
       els.profileSelect.hidden = true;
       return;
     }
 
     els.profileSelect.hidden = false;
-    for (const p of allProfiles) {
+    for (const p of visibleProfiles) {
       const opt = document.createElement("option");
       opt.value = p.username;
-      opt.textContent = `@${p.username} (${p.rated}/${p.total})`;
+      opt.textContent = p.username === "_unassigned"
+        ? `Unassigned (${p.rated})`
+        : `@${p.username} (${p.rated}/${p.total})`;
       if (p.username === currentUsername) opt.selected = true;
       els.profileSelect.appendChild(opt);
     }
   }
 
-  function renderRanking(matchData) {
+  function getYourRankMap() {
+    const map = new Map();
+    ratedReels.forEach((r, idx) => map.set(r.reelId, idx + 1));
+    return map;
+  }
+
+  function getSortedForDisplay(analysis) {
+    if (!isRevealed || sortMode === "score" || !analysis.ready) {
+      return ratedReels;
+    }
+    const key = analysis.metricKey;
+    return [...ratedReels].sort((a, b) => {
+      const av = typeof a.metrics?.[key] === "number" ? a.metrics[key] : -1;
+      const bv = typeof b.metrics?.[key] === "number" ? b.metrics[key] : -1;
+      return bv - av || b.score - a.score;
+    });
+  }
+
+  function renderBlindList() {
     els.rankingList.innerHTML = "";
-    els.rankingSection.classList.toggle("is-revealed", isRevealed);
-    els.revealBtn.textContent = isRevealed ? "Hide again" : "Reveal numbers";
-    els.revealBtn.setAttribute("aria-pressed", String(isRevealed));
-
-    // Also compute overall performance rank across all rated reels that have a primary metric
-    const perfMap = matchData.ready ? matchData.perfRankMap : new Map();
-
     ratedReels.forEach((reel, index) => {
       const li = document.createElement("li");
       li.className = "reel-row";
@@ -212,6 +151,12 @@
       const details = document.createElement("div");
       details.className = "reel-details";
 
+      const titleEl = document.createElement("span");
+      titleEl.className = "reel-title";
+      titleEl.textContent = formatReelLabel(reel);
+      titleEl.title = reel.reelId;
+      details.appendChild(titleEl);
+
       if (Array.isArray(reel.tags) && reel.tags.length > 0) {
         const tagList = document.createElement("div");
         tagList.className = "tag-list";
@@ -229,11 +174,6 @@
         noteEl.className = "reel-note";
         noteEl.textContent = reel.note;
         details.appendChild(noteEl);
-      } else if (!reel.tags || reel.tags.length === 0) {
-        const idEl = document.createElement("p");
-        idEl.className = "section-sub";
-        idEl.textContent = reel.reelId;
-        details.appendChild(idEl);
       }
 
       main.append(rankBadge, scorePill, details);
@@ -241,25 +181,21 @@
       const right = document.createElement("div");
       right.className = "reel-right";
 
-      const metricsBox = document.createElement("div");
-      metricsBox.className = "metrics-box";
-      metricsBox.setAttribute("aria-hidden", String(!isRevealed));
-
-      const m = reel.metrics || {};
-      const viewsSpan = document.createElement("span");
-      viewsSpan.textContent = `Views: ${formatNumber(m.views)}`;
-      const likesSpan = document.createElement("span");
-      likesSpan.textContent = `Likes: ${formatNumber(m.likes)}`;
-      const commentsSpan = document.createElement("span");
-      commentsSpan.textContent = `Comments: ${formatNumber(m.comments)}`;
-      metricsBox.append(viewsSpan, likesSpan, commentsSpan);
-
-      const perfRank = perfMap.get(reel.reelId);
-      if (perfRank) {
-        const perfBadge = document.createElement("span");
-        perfBadge.className = "perf-rank";
-        perfBadge.textContent = `Perf #${perfRank}`;
-        metricsBox.appendChild(perfBadge);
+      if (currentUsername === "_unassigned") {
+        const moveBtn = document.createElement("button");
+        moveBtn.type = "button";
+        moveBtn.className = "btn";
+        moveBtn.textContent = "Move to profile…";
+        moveBtn.addEventListener("click", async () => {
+          const target = window.prompt("Enter Instagram username to move this reel to (without @):");
+          if (!target) return;
+          const ok = await Storage.moveReel("_unassigned", reel.reelId, target);
+          if (ok) {
+            showBanner(`Moved reel to @${target.trim().replace(/^@/, "")}.`, "success");
+            await loadProfile(currentUsername);
+          }
+        });
+        right.appendChild(moveBtn);
       }
 
       const openLink = document.createElement("a");
@@ -268,11 +204,115 @@
       openLink.target = "_blank";
       openLink.rel = "noopener noreferrer";
       openLink.textContent = "Open reel";
+      right.appendChild(openLink);
 
-      right.append(metricsBox, openLink);
       li.append(main, right);
       els.rankingList.appendChild(li);
     });
+  }
+
+  function renderComparisonTable(analysis) {
+    els.comparisonTbody.innerHTML = "";
+    const yourRankMap = getYourRankMap();
+    const rows = getSortedForDisplay(analysis);
+
+    for (const reel of rows) {
+      const tr = document.createElement("tr");
+      const yourRank = yourRankMap.get(reel.reelId);
+      const m = reel.metrics || {};
+      const perfRank = analysis.ready ? analysis.perfRankMap.get(reel.reelId) : null;
+
+      let matchText = "—";
+      if (analysis.ready && typeof m[analysis.metricKey] === "number") {
+        const match = Analysis.classifyMatch(reel.score, m[analysis.metricKey], analysis.medianMetric);
+        matchText =
+          match === "underrated" ? "↑ underrated" :
+          match === "overrated" ? "↓ overrated" : "✓ match";
+      }
+
+      const rankTd = document.createElement("td");
+      rankTd.className = "num";
+      rankTd.textContent = `#${yourRank}`;
+
+      const labelTd = document.createElement("td");
+      const link = document.createElement("a");
+      link.className = "table-reel-link";
+      link.href = reel.url || `https://www.instagram.com/reel/${encodeURIComponent(reel.reelId)}/`;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = formatReelLabel(reel);
+      link.title = reel.reelId;
+      labelTd.appendChild(link);
+      if (reel.note) {
+        const noteSub = document.createElement("div");
+        noteSub.className = "section-sub";
+        noteSub.textContent = reel.note;
+        labelTd.appendChild(noteSub);
+      }
+
+      const scoreTd = document.createElement("td");
+      const scoreChip = document.createElement("span");
+      scoreChip.className = "score-pill";
+      scoreChip.textContent = `${reel.score}/5`;
+      scoreTd.appendChild(scoreChip);
+
+      const tagsTd = document.createElement("td");
+      const tagWrap = document.createElement("div");
+      tagWrap.className = "tag-list";
+      for (const t of reel.tags || []) {
+        const chip = document.createElement("span");
+        chip.className = "tag-chip";
+        chip.textContent = t;
+        tagWrap.appendChild(chip);
+      }
+      tagsTd.appendChild(tagWrap);
+
+      const viewsTd = document.createElement("td");
+      viewsTd.className = "num";
+      viewsTd.textContent = formatNumber(m.views);
+
+      const likesTd = document.createElement("td");
+      likesTd.className = "num";
+      likesTd.textContent = m.likesApprox && typeof m.likes === "number"
+        ? `~${formatNumber(m.likes)}`
+        : formatNumber(m.likes);
+
+      const commentsTd = document.createElement("td");
+      commentsTd.className = "num";
+      commentsTd.textContent = formatNumber(m.comments);
+
+      const perfTd = document.createElement("td");
+      perfTd.className = "num";
+      perfTd.textContent = perfRank ? `#${perfRank}` : "—";
+
+      const matchTd = document.createElement("td");
+      const matchBadge = document.createElement("span");
+      matchBadge.className = "match-badge";
+      matchBadge.textContent = matchText;
+      matchTd.appendChild(matchBadge);
+
+      tr.append(rankTd, labelTd, scoreTd, tagsTd, viewsTd, likesTd, commentsTd, perfTd, matchTd);
+      els.comparisonTbody.appendChild(tr);
+    }
+  }
+
+  function renderRanking(analysis) {
+    els.revealBtn.textContent = isRevealed ? "Hide again" : "Reveal numbers";
+    els.revealBtn.setAttribute("aria-pressed", String(isRevealed));
+    els.sortToggle.hidden = !isRevealed || !analysis.ready;
+    els.sortScoreBtn.classList.toggle("is-active", sortMode === "score");
+    els.sortScoreBtn.setAttribute("aria-pressed", String(sortMode === "score"));
+    els.sortPerfBtn.classList.toggle("is-active", sortMode === "perf");
+    els.sortPerfBtn.setAttribute("aria-pressed", String(sortMode === "perf"));
+
+    els.rankingListWrap.hidden = isRevealed;
+    els.comparisonTableWrap.hidden = !isRevealed;
+
+    if (!isRevealed) {
+      renderBlindList();
+    } else {
+      renderComparisonTable(analysis);
+    }
   }
 
   function renderOutlierList(title, items, metricKey) {
@@ -299,7 +339,8 @@
       link.href = r.url || `https://www.instagram.com/reel/${encodeURIComponent(r.reelId)}/`;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.textContent = r.note ? r.note.slice(0, 32) : r.reelId;
+      link.textContent = formatReelLabel(r).slice(0, 32);
+      link.title = r.reelId;
 
       const meta = document.createElement("span");
       meta.textContent = `${r.score}/5 · ${formatNumber(r.metrics[metricKey])} ${metricKey}`;
@@ -310,58 +351,94 @@
     return box;
   }
 
-  function renderMatchSummary(matchData) {
-    if (!isRevealed) {
+  function renderMatchSummary(analysis) {
+    if (!isRevealed || !analysis.ready) {
       els.matchSection.hidden = true;
+      els.perfBreakdownSection.hidden = true;
       return;
     }
 
     els.matchSection.hidden = false;
     els.matchBody.innerHTML = "";
-
-    if (!matchData.ready) {
-      els.primaryMetricLabel.textContent = "Needs more captured metrics";
-      const msg = document.createElement("p");
-      msg.className = "section-sub";
-      msg.textContent = "Rate at least 3 reels that have captured views or likes to calculate your match summary.";
-      els.matchBody.appendChild(msg);
-      return;
-    }
-
     els.primaryMetricLabel.textContent = `Primary metric: ${
-      matchData.metricKey === "views" ? "Views" : "Likes"
-    }`;
+      analysis.metricKey === "views" ? "Views" : "Likes"
+    } — ${analysis.verdictSentence}`;
 
     const grid = document.createElement("div");
     grid.className = "match-grid";
 
-    const overlapBox = document.createElement("div");
-    overlapBox.className = "stat-box";
-    overlapBox.innerHTML = `
-      <span class="stat-label">Top-3 overlap</span>
-      <span class="stat-value">${matchData.top3Overlap} of 3</span>
-      <span class="stat-sub">Your top 3 vs. top 3 by ${matchData.metricKey}</span>
-    `;
+    const highHit = analysis.hitRate.highHitPct !== null ? `${analysis.hitRate.highHitPct}%` : "—";
+    const lowHit = analysis.hitRate.lowHitPct !== null ? `${analysis.hitRate.lowHitPct}%` : "—";
 
-    const agreeBox = document.createElement("div");
-    agreeBox.className = "stat-box";
-    agreeBox.innerHTML = `
-      <span class="stat-label">Rank agreement</span>
-      <span class="stat-value">${matchData.pct}%</span>
-      <span class="stat-sub">${matchData.label}</span>
+    grid.innerHTML = `
+      <div class="stat-box">
+        <span class="stat-label">Rank agreement</span>
+        <span class="stat-value">${analysis.rankAgreement}%</span>
+        <span class="stat-sub">${analysis.agreementLabel}</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Top-3 overlap</span>
+        <span class="stat-value">${analysis.top3Overlap} of 3</span>
+        <span class="stat-sub">Your top 3 vs. top 3 by ${analysis.metricKey}</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">4–5 picks hit rate</span>
+        <span class="stat-value">${highHit}</span>
+        <span class="stat-sub">At or above median (${formatNumber(analysis.medianMetric)})</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">1–2 picks accuracy</span>
+        <span class="stat-value">${lowHit}</span>
+        <span class="stat-sub">Below median ${analysis.metricKey}</span>
+      </div>
     `;
-
-    grid.append(overlapBox, agreeBox);
     els.matchBody.appendChild(grid);
 
     const outliers = document.createElement("div");
     outliers.className = "outliers-grid";
     outliers.style.marginTop = "12px";
     outliers.append(
-      renderOutlierList("Hidden gems (rated 4–5, bottom half)", matchData.hiddenGems, matchData.metricKey),
-      renderOutlierList("Numbers over quality (top half, rated 1–2)", matchData.numbersOverQuality, matchData.metricKey)
+      renderOutlierList("Hidden gems (rated 4–5, bottom half)", analysis.hiddenGems, analysis.metricKey),
+      renderOutlierList("Numbers over quality (top half, rated 1–2)", analysis.numbersOverQuality, analysis.metricKey)
     );
     els.matchBody.appendChild(outliers);
+
+    // Performance breakdown: Tag performance + Score-tier performance
+    els.perfBreakdownSection.hidden = false;
+    els.perfBreakdownBody.innerHTML = "";
+
+    const tierBox = document.createElement("div");
+    tierBox.className = "outlier-box";
+    tierBox.innerHTML = `<h3>Score-tier performance (median ${analysis.metricKey})</h3>`;
+    const tierList = document.createElement("ul");
+    tierList.className = "outlier-list";
+    for (const tier of analysis.tierPerformance) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${tier.label} (${tier.count})</span><span>${formatNumber(tier.median)}</span>`;
+      tierList.appendChild(li);
+    }
+    tierBox.appendChild(tierList);
+
+    const tagBox = document.createElement("div");
+    tagBox.className = "outlier-box";
+    tagBox.innerHTML = `<h3>Tag performance (≥2 reels)</h3>`;
+    if (analysis.tagPerformance.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "section-sub";
+      empty.textContent = "Need at least 2 rated reels with the same tag and metrics.";
+      tagBox.appendChild(empty);
+    } else {
+      const tagList = document.createElement("ul");
+      tagList.className = "outlier-list";
+      for (const tp of analysis.tagPerformance) {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${tp.tag} (${tp.count})</span><span>${tp.ratio}x median (${formatNumber(tp.median)})</span>`;
+        tagList.appendChild(li);
+      }
+      tagBox.appendChild(tagList);
+    }
+
+    els.perfBreakdownBody.append(tierBox, tagBox);
   }
 
   function renderTagInsights() {
@@ -369,9 +446,6 @@
       els.insightsSection.hidden = true;
       return;
     }
-
-    els.insightsSection.hidden = false;
-    els.insightsBars.innerHTML = "";
 
     const highRated = ratedReels.filter((r) => r.score >= 4);
     const counts = new Map();
@@ -383,9 +457,12 @@
 
     const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     if (sorted.length === 0) {
-      els.insightsSummary.textContent = "Tag your 4–5 rated reels to see what qualities stand out.";
+      els.insightsSection.hidden = true;
       return;
     }
+
+    els.insightsSection.hidden = false;
+    els.insightsBars.innerHTML = "";
 
     const maxCount = sorted[0][1];
     if (sorted.length >= 2) {
@@ -422,11 +499,13 @@
     renderProfileSelect();
 
     if (!currentUsername) {
-      els.profileHeading.textContent = "No profiles yet";
+      els.profileHeading.textContent = "No rated profiles yet";
       els.profileCounts.textContent = "0 rated of 0 seen";
+      els.coverageLine.hidden = true;
       els.emptyState.hidden = false;
       els.rankingSection.hidden = true;
       els.matchSection.hidden = true;
+      els.perfBreakdownSection.hidden = true;
       els.insightsSection.hidden = true;
       els.copyBtn.disabled = true;
       els.csvBtn.disabled = true;
@@ -434,7 +513,7 @@
       return;
     }
 
-    els.profileHeading.textContent = `@${currentUsername}`;
+    els.profileHeading.textContent = currentUsername === "_unassigned" ? "Unassigned" : `@${currentUsername}`;
     els.profileCounts.textContent = `${ratedReels.length} rated of ${totalSeen} seen`;
 
     const hasRated = ratedReels.length > 0;
@@ -445,34 +524,47 @@
     els.clearBtn.disabled = totalSeen === 0;
 
     if (!hasRated) {
+      els.coverageLine.hidden = true;
       els.matchSection.hidden = true;
+      els.perfBreakdownSection.hidden = true;
       els.insightsSection.hidden = true;
       return;
     }
 
-    const matchData = computeMatchData();
-    renderRanking(matchData);
-    renderMatchSummary(matchData);
+    const analysis = Analysis.analyzeProfile(ratedReels);
+    const cov = analysis.coverage;
+    const lowCoverage = cov.views < Math.ceil(cov.total / 2);
+    els.coverageLine.hidden = false;
+    els.coverageLine.textContent = `Views ${cov.views}/${cov.total} · Likes ${cov.likes}/${cov.total}${
+      lowCoverage ? " — Open the profile's Reels tab and scroll so view counts are captured." : ""
+    }`;
+
+    renderRanking(analysis);
+    renderMatchSummary(analysis);
     renderTagInsights();
   }
 
   async function loadProfile(username) {
-    allProfiles = await Storage.listProfiles();
+    const all = await Storage.listProfiles();
+    // Hide 0-rated profiles and hide _unassigned unless it has rated reels (A3)
+    visibleProfiles = all.filter((p) => p.rated > 0);
 
     const params = new URLSearchParams(location.search);
     const paramUser = params.get("profile");
     let target = username || paramUser;
 
-    if (!target || !allProfiles.some((p) => p.username === target)) {
-      if (paramUser && !username) {
-        target = paramUser;
-      } else {
-        target = allProfiles[0] ? allProfiles[0].username : null;
+    if (target) {
+      const stats = await Storage.getStats(target);
+      if (stats.rated === 0 && !visibleProfiles.some((p) => p.username === target)) {
+        target = visibleProfiles[0] ? visibleProfiles[0].username : null;
       }
+    } else {
+      target = visibleProfiles[0] ? visibleProfiles[0].username : null;
     }
 
     currentUsername = target;
     isRevealed = false;
+    sortMode = "score";
     resetClearConfirm();
 
     if (currentUsername) {
@@ -510,6 +602,7 @@
 
   function buildTextReport() {
     const dateStr = new Date().toISOString().slice(0, 10);
+    const analysis = Analysis.analyzeProfile(ratedReels);
     const lines = [
       `# BlindReel Report — @${currentUsername}`,
       `Date: ${dateStr}`,
@@ -522,30 +615,32 @@
       const tags = (r.tags || []).join(", ");
       const note = r.note ? ` — "${r.note}"` : "";
       const url = r.url || `https://www.instagram.com/reel/${r.reelId}/`;
-      lines.push(`${idx + 1}. ${r.score}/5${tags ? ` [${tags}]` : ""}${note} (${url})`);
+      let perfSuffix = "";
+      if (isRevealed && analysis.ready) {
+        const perfRank = analysis.perfRankMap.get(r.reelId);
+        const val = r.metrics?.[analysis.metricKey];
+        const match = typeof val === "number"
+          ? Analysis.classifyMatch(r.score, val, analysis.medianMetric)
+          : null;
+        if (perfRank) perfSuffix = ` · Perf #${perfRank} (${match})`;
+      }
+      lines.push(`${idx + 1}. ${r.score}/5${tags ? ` [${tags}]` : ""}${note}${perfSuffix} (${url})`);
     });
 
-    if (ratedReels.length >= 3) {
-      const highRated = ratedReels.filter((r) => r.score >= 4);
-      const counts = new Map();
-      for (const r of highRated) {
-        for (const t of r.tags || []) counts.set(t, (counts.get(t) || 0) + 1);
-      }
-      const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
-      if (sorted.length > 0) {
-        lines.push("", "## What works (4–5 rated)", sorted.map(([t, c]) => `- ${t}: ${c}`).join("\n"));
-      }
-    }
-
-    if (isRevealed) {
-      const matchData = computeMatchData();
-      if (matchData.ready) {
+    if (isRevealed && analysis.ready) {
+      lines.push(
+        "",
+        "## Reviewer accuracy",
+        `- Primary metric: ${analysis.metricKey}`,
+        `- Rank agreement: ${analysis.rankAgreement}% (${analysis.agreementLabel})`,
+        `- Top-3 overlap: ${analysis.top3Overlap} of 3`,
+        `- Verdict: ${analysis.verdictSentence}`
+      );
+      if (analysis.tagPerformance.length > 0) {
         lines.push(
           "",
-          "## Match summary",
-          `- Primary metric: ${matchData.metricKey}`,
-          `- Top-3 overlap: ${matchData.top3Overlap} of 3`,
-          `- Rank agreement: ${matchData.pct}% (${matchData.label})`
+          "## Tag performance",
+          analysis.tagPerformance.map((tp) => `- ${tp.tag} (${tp.count}): ${tp.ratio}x median`).join("\n")
         );
       }
     }
@@ -554,6 +649,26 @@
   }
 
   function setupEvents() {
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".menu-wrap")) closeMenus();
+    });
+
+    els.exportMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const opening = els.exportMenu.hidden;
+      closeMenus();
+      els.exportMenu.hidden = !opening;
+      els.exportMenuBtn.setAttribute("aria-expanded", String(opening));
+    });
+
+    els.moreMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const opening = els.moreMenu.hidden;
+      closeMenus();
+      els.moreMenu.hidden = !opening;
+      els.moreMenuBtn.setAttribute("aria-expanded", String(opening));
+    });
+
     els.profileSelect.addEventListener("change", () => {
       const nextUser = els.profileSelect.value;
       const url = new URL(location.href);
@@ -567,7 +682,18 @@
       render();
     });
 
+    els.sortScoreBtn.addEventListener("click", () => {
+      sortMode = "score";
+      render();
+    });
+
+    els.sortPerfBtn.addEventListener("click", () => {
+      sortMode = "perf";
+      render();
+    });
+
     els.copyBtn.addEventListener("click", async () => {
+      closeMenus();
       try {
         await navigator.clipboard.writeText(buildTextReport());
         showBanner("Copied report to clipboard.", "success");
@@ -577,11 +703,18 @@
     });
 
     els.csvBtn.addEventListener("click", () => {
-      const header = ["rank", "reelUrl", "score", "tags", "note", "views", "likes", "comments"];
+      closeMenus();
+      const analysis = Analysis.analyzeProfile(ratedReels);
+      const header = ["rank", "reelUrl", "score", "tags", "note", "views", "likes", "comments", "perfRank", "match"];
       const rows = [header.join(",")];
       ratedReels.forEach((r, idx) => {
         const m = r.metrics || {};
         const url = r.url || `https://www.instagram.com/reel/${r.reelId}/`;
+        const perfRank = analysis.ready ? (analysis.perfRankMap.get(r.reelId) ?? "") : "";
+        let match = "";
+        if (analysis.ready && typeof m[analysis.metricKey] === "number") {
+          match = Analysis.classifyMatch(r.score, m[analysis.metricKey], analysis.medianMetric);
+        }
         rows.push([
           idx + 1,
           csvEscape(url),
@@ -590,13 +723,16 @@
           csvEscape(r.note || ""),
           m.views ?? "",
           m.likes ?? "",
-          m.comments ?? ""
+          m.comments ?? "",
+          perfRank,
+          match
         ].join(","));
       });
       downloadBlob(rows.join("\n"), `blindreel-${currentUsername}.csv`, "text/csv;charset=utf-8");
     });
 
     els.backupBtn.addEventListener("click", async () => {
+      closeMenus();
       const data = await Storage.exportAll();
       const dateStr = new Date().toISOString().slice(0, 10);
       downloadBlob(JSON.stringify(data, null, 2), `blindreel-backup-${dateStr}.json`, "application/json");
@@ -604,6 +740,7 @@
     });
 
     els.importBtn.addEventListener("click", () => {
+      closeMenus();
       els.importInput.value = "";
       els.importInput.click();
     });
@@ -629,6 +766,16 @@
       reader.readAsText(file);
     });
 
+    els.cleanupBtn.addEventListener("click", async () => {
+      closeMenus();
+      const removed = await Storage.cleanEmptyProfiles();
+      await loadProfile(currentUsername);
+      showBanner(
+        removed > 0 ? `Removed ${removed} empty profile(s).` : "No empty profiles to clean up.",
+        "success"
+      );
+    });
+
     els.clearBtn.addEventListener("click", async () => {
       if (!currentUsername) return;
       if (!confirmingClear) {
@@ -638,6 +785,7 @@
         els.cancelClearBtn.hidden = false;
         return;
       }
+      closeMenus();
       await Storage.clearProfile(currentUsername);
       resetClearConfirm();
       await loadProfile(null);
