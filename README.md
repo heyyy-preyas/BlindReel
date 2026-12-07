@@ -29,3 +29,5 @@ BlindReel is a Manifest V3 Chrome extension for desktop `instagram.com` that hid
 
 ## Where to Fix Selectors
 All DOM selectors, `aria-label` patterns, and text/regex matchers live in [`content/selectors.js`](content/selectors.js). Most Instagram markup updates can be fixed by editing a single entry there.
+
+## First commit
