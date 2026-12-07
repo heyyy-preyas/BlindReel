@@ -37,6 +37,15 @@
         'svg[aria-label="View count"]'
       ].join(", "),
 
+      // Grid tile type indicators that must remain visible (Reel, Carousel, Pinned)
+      gridTypeIcons: [
+        'svg[aria-label="Reel"]',
+        'svg[aria-label="Clip"]',
+        'svg[aria-label="Carousel"]',
+        'svg[aria-label="Pinned post"]',
+        'svg[aria-label="Pinned"]'
+      ].join(", "),
+
       // Closest interactive wrapper around an action icon
       actionButtonAncestor: '[role="button"], button, a',
 
@@ -80,8 +89,9 @@
     },
 
     context: {
-      reelPathRegex: /^\/(?:reels?|p)\/([A-Za-z0-9_-]+)/,
-      exactReelAnchorRegex: /^\/(?:reels?|p)\/([A-Za-z0-9_-]+)\/?$/,
+      reelPathRegex: /^\/(?:[A-Za-z0-9._]{1,30}\/)?(?:reels?|p)\/([A-Za-z0-9_-]+)/,
+      reelUrlWithUserRegex: /^\/(?:([A-Za-z0-9._]{1,30})\/)?(?:reels?|p)\/([A-Za-z0-9_-]+)/,
+      exactReelAnchorRegex: /^\/(?:[A-Za-z0-9._]{1,30}\/)?(?:reels?|p)\/([A-Za-z0-9_-]+)\/?$/,
       profilePathRegex: /^\/([A-Za-z0-9._]{1,30})(?:\/(?:reels|tagged|saved|channel))?\/?$/,
       unassignedKey: "_unassigned",
       nonProfileSegments: [
@@ -109,7 +119,20 @@
       viewPhrase: /([\d,]+(?:\.\d+)?\s*[KMB]?)\s+(?:views?|plays?)\b/i,
       commentPhrase: /(?:view\s+all\s+|see\s+)?([\d,]+(?:\.\d+)?\s*[KMB]?)\s+comments?\b/i,
       likedByOthersPhrase: /\band\s+([\d,]+(?:\.\d+)?\s*[KMB]?)\s+others?\b/i,
-      captionSelectors: 'div[role="dialog"] h1, article h1, div[role="dialog"] span[dir="auto"], article span[dir="auto"]'
+      captionSelectors: 'div[role="dialog"] h1, article h1, div[role="dialog"] ul li:first-child span[dir="auto"], article ul li:first-child span[dir="auto"], div[role="dialog"] span[dir="auto"], article span[dir="auto"]',
+      captionRejectPatterns: [
+        /^liked\s+by\b/i,
+        /\bothers?$/i,
+        /\blikes?$/i,
+        /\bviews?$/i,
+        /^\d/,
+        /^\d+\s*[smhdwy]$/i
+      ],
+      altRejectPatterns: [
+        /^(photo|image|video|reel)\s+by\b/i,
+        /^may be an?\s+(image|photo|video)\b/i,
+        /^no photo description/i
+      ]
     }
   };
 })();

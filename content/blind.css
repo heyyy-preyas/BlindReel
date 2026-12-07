@@ -11,8 +11,11 @@ html.blindreel-on [data-blindreel-hidden="collapse"] {
   display: none !important;
 }
 
-/* Direct attribute hook for "liked by" / like-count links */
-html.blindreel-on a[href*="/liked_by/"] {
+/* Direct attribute hook for "liked by" / like-count links and grid hover stat lists */
+html.blindreel-on a[href*="/liked_by/"],
+html.blindreel-on a[href*="/reel/"] ul,
+html.blindreel-on a[href*="/reels/"] ul,
+html.blindreel-on a[href*="/p/"] ul {
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;

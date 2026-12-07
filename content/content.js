@@ -104,23 +104,57 @@
     }
   }
 
+  function hideTileStatGroup(el, tile) {
+    if (!el || !tile) return;
+    // Walk up to the smallest stat group (li, ul, or small div/span without img/video/type-icon)
+    let group = el;
+    let cur = el.parentElement;
+    while (cur && cur !== tile) {
+      if (cur.querySelector("img, video") || cur.querySelector(CFG.selectors.gridTypeIcons)) {
+        break;
+      }
+      if (cur.tagName === "UL" || cur.tagName === "LI") {
+        group = cur;
+        if (cur.tagName === "UL") break;
+      } else if (cur.children.length <= 3 && cur.textContent.trim().length <= 40) {
+        group = cur;
+      } else {
+        break;
+      }
+      cur = cur.parentElement;
+    }
+    markHidden(group, CFG.hiddenValues.invisible);
+    markHidden(el, CFG.hiddenValues.invisible);
+  }
+
+  function hideGridTileCountsForTile(tile) {
+    if (!tile) return;
+    const uls = tile.querySelectorAll("ul");
+    for (const ul of uls) {
+      if (!ul.querySelector("img, video")) {
+        markHidden(ul, CFG.hiddenValues.invisible);
+      }
+    }
+
+    const leaves = tile.querySelectorAll("span, div, li");
+    for (const el of leaves) {
+      if (isLeafCountElement(el)) {
+        hideTileStatGroup(el, tile);
+      }
+    }
+
+    const viewSvgs = tile.querySelectorAll(CFG.selectors.viewIcons);
+    for (const svg of viewSvgs) {
+      hideTileStatGroup(svg, tile);
+    }
+  }
+
   // Surface: Profile grid tiles, explore grid, and reels tab tiles.
-  // Hides hover overlay counts and reel view-count badges without breaking tile links.
+  // Hides hover overlay counts and reel view-count groups without breaking tile links or hiding type icons.
   function hideGridTileCounts(root) {
     const tiles = root.querySelectorAll(CFG.selectors.gridTileLinks);
     for (const tile of tiles) {
-      const spans = tile.querySelectorAll("span");
-      for (const span of spans) {
-        if (isLeafCountElement(span)) {
-          markHidden(span, CFG.hiddenValues.invisible);
-        }
-      }
-
-      // Hide view/play icon + count badge on reel grid thumbnails
-      const viewSvgs = tile.querySelectorAll(CFG.selectors.viewIcons);
-      for (const svg of viewSvgs) {
-        markHidden(svg, CFG.hiddenValues.invisible);
-      }
+      hideGridTileCountsForTile(tile);
     }
   }
 
@@ -183,10 +217,14 @@
 
   function detectContext() {
     const pathname = location.pathname;
-    const reelMatch = pathname.match(CFG.context.reelPathRegex);
+    const reelMatch = pathname.match(CFG.context.reelUrlWithUserRegex);
 
     if (reelMatch) {
-      const reelId = reelMatch[1];
+      const urlUser = reelMatch[1];
+      const reelId = reelMatch[2];
+      if (urlUser && !CFG.context.nonProfileSegments.includes(urlUser.toLowerCase())) {
+        stickyReviewedProfile = urlUser;
+      }
       const owner = extractPostOwner();
       const reviewedProfile = stickyReviewedProfile || owner || CFG.context.unassignedKey;
       return {
@@ -428,14 +466,27 @@
     });
 
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-      if (message && message.type === "PING") {
+      if (!message) return;
+      if (message.type === "PING") {
         sendResponse({
           active: true,
           blindMode,
           profileUsername: currentContext.profileUsername || stickyReviewedProfile || null
         });
+      } else if (message.type === "DEBUG_SNAPSHOT") {
+        const snapshot = Capture ? Capture.buildDebugSnapshot(currentContext, blindMode) : null;
+        sendResponse({ snapshot });
       }
     });
+
+    // Synchronous hover hiding so dynamic grid hover overlays never flash counts
+    document.addEventListener("pointerover", (event) => {
+      if (!blindMode) return;
+      const target = event.target;
+      if (!target || typeof target.closest !== "function") return;
+      const tile = target.closest(CFG.selectors.gridTileLinks);
+      if (tile) hideGridTileCountsForTile(tile);
+    }, true);
 
     if (Design) {
       Design.observeHostTheme((theme) => {

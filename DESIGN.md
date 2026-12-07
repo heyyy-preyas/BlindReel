@@ -17,8 +17,8 @@ Calm, iOS-inspired frosted utility UI: flat colors, hairline separators, grouped
 | `--label-2` | `rgba(60, 60, 67, 0.62)` | `rgba(235, 235, 245, 0.62)` | Secondary labels, footnotes, table headers |
 | `--label-3` | `rgba(60, 60, 67, 0.32)` | `rgba(235, 235, 245, 0.32)` | Placeholders, disabled cues |
 | `--accent` | `#007AFF` | `#0A84FF` | Primary selection, active controls, focus rings |
-| `--green` | `#34C759` | `#30D158` | Semantic "Matches" state |
-| `--orange` | `#FF9500` | `#FF9F0A` | Semantic underrated / overrated state |
+| `--green` | `#34C759` | `#30D158` | Semantic "In line" state |
+| `--orange` | `#FF9500` | `#FF9F0A` | Semantic "Beat your score" / "Below your score" state |
 | `--red` | `#FF3B30` | `#FF453A` | Destructive actions only |
 
 ### Score Grade Scale (1–5)

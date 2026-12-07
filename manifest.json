@@ -24,6 +24,7 @@
         "lib/storage.js",
         "lib/analysis.js",
         "lib/design.js",
+        "lib/report-view.js",
         "content/selectors.js",
         "content/capture.js",
         "content/rating.js",

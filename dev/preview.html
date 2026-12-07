@@ -178,7 +178,14 @@
     <div class="row-grid" id="report-mounts"></div>
   </section>
 
+  <section id="sec-sheet">
+    <h2 class="preview-heading">4. In-Profile Expanded Sheet (Light &amp; Dark)</h2>
+    <div class="row-grid" id="sheet-mounts"></div>
+  </section>
+
   <script src="../lib/design.js"></script>
+  <script src="../lib/analysis.js"></script>
+  <script src="../lib/report-view.js"></script>
   <script>
     const D = window.BlindReelDesign;
 
@@ -299,7 +306,8 @@
             <div class="rrow"><span style="color:var(--label-2);">Comments</span><span style="font-weight:600;">312</span></div>
             <div class="rrow"><span style="color:var(--label-2);">Performance rank</span><span style="font-weight:600;">#2 of 9</span></div>
           </div>
-          <div><span class="verdict">Matches</span></div>
+          <div><span class="verdict">In line</span></div>
+          <p class="hint">You rated it 4/5 and it performed #2 of 9.</p>
         </div>
         <div class="pill glass"><span>BlindReel</span><span style="color:var(--label-2); font-weight:500;">4/5</span><span style="color:var(--label-2); display:inline-flex;">${D.iconHtml("chevronRight", 14)}</span></div>
       `;
@@ -394,43 +402,90 @@
               <div style="font-size:22px; font-weight:600; letter-spacing:-0.01em;">@creator</div>
               <div style="font-size:13px; color:var(--label-2);">9 rated of 13 seen</div>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">
-              <div style="background:var(--surface); border-radius:20px; padding:16px;"><div style="font-size:11px; text-transform:uppercase; color:var(--label-2);">Reels rated</div><div style="font-size:34px; font-weight:600; font-variant-numeric:tabular-nums;">9</div></div>
-              <div style="background:var(--surface); border-radius:20px; padding:16px;"><div style="font-size:11px; text-transform:uppercase; color:var(--label-2);">Accuracy</div><div style="font-size:34px; font-weight:600; font-variant-numeric:tabular-nums;">82%</div></div>
-              <div style="background:var(--surface); border-radius:20px; padding:16px;"><div style="font-size:11px; text-transform:uppercase; color:var(--label-2);">Hit rate</div><div style="font-size:34px; font-weight:600; font-variant-numeric:tabular-nums;">75%</div></div>
-            </div>
-            <div style="background:var(--surface); border-radius:20px; padding:16px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <span style="font-size:17px; font-weight:600;">Ranking</span>
-                <div style="background:var(--surface-2); border-radius:10px; padding:2px; display:inline-flex;">
-                  <span style="padding:4px 10px; font-size:12px; font-weight:600; background:var(--surface); border-radius:8px;">By your score</span>
-                  <span style="padding:4px 10px; font-size:12px; color:var(--label-2);">By performance</span>
-                </div>
-              </div>
-              <table style="width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums;">
-                <thead><tr style="border-bottom:1px solid var(--separator); color:var(--label-2); font-size:11px; text-transform:uppercase;"><th style="text-align:right;padding:8px;">#</th><th style="text-align:left;padding:8px;">Reel</th><th style="text-align:left;padding:8px;">Score</th><th style="text-align:left;padding:8px;">Tags</th><th style="text-align:right;padding:8px;">Views</th><th style="text-align:right;padding:8px;">Perf #</th><th style="text-align:left;padding:8px;">Match</th></tr></thead>
-                <tbody>
-                  <tr style="height:52px; border-bottom:1px solid var(--separator);"><td style="text-align:right;padding:8px;">#1</td><td style="padding:8px; font-weight:500;">Morning light setup</td><td style="padding:8px;"><span class="grade-chip grade-5">5/5</span></td><td style="padding:8px;"><span style="border:1px solid var(--separator);border-radius:999px;padding:2px 7px;font-size:11px;color:var(--label-2);">Hook</span></td><td style="text-align:right;padding:8px;">240K</td><td style="text-align:right;padding:8px;">#1</td><td style="padding:8px;color:var(--green-ink);font-weight:600;">Matches</td></tr>
-                  <tr style="height:52px; border-bottom:1px solid var(--separator);"><td style="text-align:right;padding:8px;">#2</td><td style="padding:8px; font-weight:500;">Slow build acoustic</td><td style="padding:8px;"><span class="grade-chip grade-4">4/5</span></td><td style="padding:8px;"><span style="border:1px solid var(--separator);border-radius:999px;padding:2px 7px;font-size:11px;color:var(--label-2);">Audio</span></td><td style="text-align:right;padding:8px;">18K</td><td style="text-align:right;padding:8px;">#7</td><td style="padding:8px;color:var(--orange-ink);font-weight:600;">Underrated</td></tr>
-                  <tr style="height:52px;"><td style="text-align:right;padding:8px;">#3</td><td style="padding:8px; font-weight:500;">Clickbait hook clip</td><td style="padding:8px;"><span class="grade-chip grade-2">2/5</span></td><td style="padding:8px;"><span style="border:1px solid var(--separator);border-radius:999px;padding:2px 7px;font-size:11px;color:var(--label-2);">Pacing</span></td><td style="text-align:right;padding:8px;">95K</td><td style="text-align:right;padding:8px;">#3</td><td style="padding:8px;color:var(--orange-ink);font-weight:600;">Overrated</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <div style="background:var(--surface); border-radius:20px; padding:16px; display:flex; flex-direction:column; gap:8px;">
-              <span style="font-size:17px; font-weight:600;">What works</span>
-              <div style="display:flex; align-items:center; gap:12px; font-size:13px;"><span style="width:72px;">Hook</span><div style="flex:1;height:6px;background:var(--surface-2);border-radius:999px;overflow:hidden;"><div style="width:100%;height:100%;background:var(--accent);border-radius:999px;"></div></div><span style="width:32px;text-align:right;color:var(--label-2);">6</span></div>
-              <div style="display:flex; align-items:center; gap:12px; font-size:13px;"><span style="width:72px;">Audio</span><div style="flex:1;height:6px;background:var(--surface-2);border-radius:999px;overflow:hidden;"><div style="width:66%;height:100%;background:var(--accent);border-radius:999px;"></div></div><span style="width:32px;text-align:right;color:var(--label-2);">4</span></div>
-            </div>
+            <div id="mock-body"></div>
           </div>
         </div>
       `;
       return wrap;
     }
 
+    const MOCK_REELS = [
+      {
+        reelId: "abc123",
+        caption: "Morning light setup",
+        score: 5,
+        tags: ["Hook", "Visuals"],
+        updatedAt: Date.now() - 86400000,
+        metrics: { views: 240000, likes: 12400, comments: 320 }
+      },
+      {
+        reelId: "def456",
+        caption: "Clickbait hook clip",
+        score: 1,
+        tags: ["Pacing"],
+        updatedAt: Date.now() - 172800000,
+        metrics: { views: 195000, likes: 8900, comments: 210 }
+      },
+      {
+        reelId: "ghi789",
+        caption: "Slow build acoustic",
+        score: 5,
+        tags: ["Audio", "Hook"],
+        updatedAt: Date.now() - 259200000,
+        metrics: { views: 18000, likes: 940, comments: 41 }
+      },
+      {
+        reelId: "jkl012",
+        caption: "Color grading breakdown",
+        score: 4,
+        tags: ["Hook", "Audio"],
+        updatedAt: Date.now() - 345600000,
+        metrics: { views: 142000, likes: 6100, comments: 148 }
+      }
+    ];
+
+    function buildSheetShadowMount(theme) {
+      const host = document.createElement("div");
+      host.setAttribute("data-theme", theme);
+      const sr = host.attachShadow({ mode: "open" });
+      const analysis = window.BlindReelAnalysis.analyzeProfile(MOCK_REELS);
+      sr.innerHTML = `
+        <style>
+          ${D.SHADOW_BASE_CSS}
+          ${window.BlindReelReportView.REPORT_VIEW_CSS}
+          .sheet { width:880px; border-radius:20px; overflow:hidden; }
+          .sh { padding:14px 20px; border-bottom:1px solid var(--separator); display:flex; justify-content:space-between; align-items:center; }
+          .sb { padding:16px 20px 24px; background:var(--bg); }
+        </style>
+        <div class="sheet glass">
+          <div class="sh">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:17px;font-weight:600;">@creator</span>
+              <span style="font-size:12px;color:var(--label-2);">4 rated of 6 seen</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="brv-segmented"><span class="brv-seg-btn">Blind</span><span class="brv-seg-btn is-active" style="background:var(--accent);color:#fff;">Revealed</span></div>
+              <span style="font-size:13px;font-weight:600;color:var(--accent);display:inline-flex;align-items:center;gap:4px;">Open in new tab ${D.iconHtml("chevronRight", 14)}</span>
+            </div>
+          </div>
+          <div class="sb" id="sheet-body"></div>
+        </div>
+      `;
+      window.BlindReelReportView.renderReportBody(sr.getElementById("sheet-body"), {
+        username: "creator",
+        ratedReels: MOCK_REELS,
+        totalSeen: 6,
+        analysis,
+        isRevealed: true,
+        sortMode: "perf"
+      });
+      return host;
+    }
+
     const params = new URLSearchParams(location.search);
     const only = params.get("only");
     if (only) {
-      ["popup", "inpage", "report"].forEach((name) => {
+      ["popup", "inpage", "report", "sheet"].forEach((name) => {
         if (name !== only) {
           const el = document.getElementById(`sec-${name}`);
           if (el) el.style.display = "none";
@@ -454,9 +509,27 @@
       buildCompareShadowMount("dark")
     );
 
-    document.getElementById("report-mounts").append(
-      buildReportMock("theme-light"),
-      buildReportMock("theme-dark")
+    const repStyle = document.createElement("style");
+    repStyle.textContent = window.BlindReelReportView.REPORT_VIEW_CSS;
+    document.head.appendChild(repStyle);
+
+    const analysis = window.BlindReelAnalysis.analyzeProfile(MOCK_REELS);
+    ["theme-light", "theme-dark"].forEach((cls) => {
+      const m = buildReportMock(cls);
+      window.BlindReelReportView.renderReportBody(m.querySelector("#mock-body"), {
+        username: "creator",
+        ratedReels: MOCK_REELS,
+        totalSeen: 6,
+        analysis,
+        isRevealed: true,
+        sortMode: "perf"
+      });
+      document.getElementById("report-mounts").appendChild(m);
+    });
+
+    document.getElementById("sheet-mounts").append(
+      buildSheetShadowMount("light"),
+      buildSheetShadowMount("dark")
     );
   </script>
 </body>

@@ -8,10 +8,12 @@
   const openReportBtn = document.getElementById("open-report-btn");
   const reportHelperEl = document.getElementById("report-helper");
   const openAllBtn = document.getElementById("open-all-btn");
+  const debugSnapshotBtn = document.getElementById("debug-snapshot-btn");
   const Storage = window.BlindReelStorage;
   const Design = window.BlindReelDesign;
 
   let activeProfileUsername = null;
+  let activeTabId = null;
 
   function mountIcons() {
     if (!Design) return;
@@ -25,9 +27,11 @@
     if (active) {
       statusEl.textContent = "Active on this tab";
       statusEl.classList.add("is-active");
+      debugSnapshotBtn.hidden = false;
     } else {
       statusEl.textContent = "Open instagram.com to use";
       statusEl.classList.remove("is-active");
+      debugSnapshotBtn.hidden = true;
     }
   }
 
@@ -61,6 +65,7 @@
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs && tabs[0];
       if (!tab || typeof tab.id !== "number") {
+        activeTabId = null;
         setStatus(false);
         updateProfileStats(null);
         return;
@@ -68,10 +73,12 @@
 
       chrome.tabs.sendMessage(tab.id, { type: "PING" }, (response) => {
         if (chrome.runtime.lastError || !response || !response.active) {
+          activeTabId = null;
           setStatus(false);
           updateProfileStats(null);
           return;
         }
+        activeTabId = tab.id;
         setStatus(true);
         updateProfileStats(response.profileUsername || null);
       });
@@ -94,6 +101,22 @@
 
     openAllBtn.addEventListener("click", () => {
       openReport(null);
+    });
+
+    debugSnapshotBtn.addEventListener("click", () => {
+      if (typeof activeTabId !== "number") return;
+      chrome.tabs.sendMessage(activeTabId, { type: "DEBUG_SNAPSHOT" }, async (response) => {
+        if (chrome.runtime.lastError || !response || !response.snapshot) return;
+        try {
+          await navigator.clipboard.writeText(JSON.stringify(response.snapshot, null, 2));
+          debugSnapshotBtn.textContent = "Copied";
+          setTimeout(() => {
+            debugSnapshotBtn.textContent = "Copy debug snapshot";
+          }, 1500);
+        } catch (_err) {
+          // Clipboard write blocked
+        }
+      });
     });
 
     checkActiveTab();

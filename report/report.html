@@ -85,82 +85,14 @@
         <p id="empty-state-text">Open instagram.com with Blind mode on, watch a reel, and rate it 1–5 to build your report.</p>
       </section>
 
-      <section id="summary-tiles" class="summary-grid" hidden>
-        <div class="stat-tile">
-          <span class="stat-label">Reels rated</span>
-          <span id="tile-rated" class="stat-num">0</span>
-        </div>
-        <div id="tile-accuracy-wrap" class="stat-tile" hidden>
-          <span class="stat-label">Accuracy</span>
-          <span id="tile-accuracy" class="stat-num">—</span>
-        </div>
-        <div id="tile-hit-wrap" class="stat-tile" hidden>
-          <span class="stat-label">Hit rate</span>
-          <span id="tile-hit" class="stat-num">—</span>
-        </div>
-      </section>
-
-      <section id="ranking-section" class="card section-card" hidden>
-        <div class="section-header">
-          <div>
-            <h2 class="section-title">Ranking</h2>
-            <p id="ranking-sub" class="section-sub">Ordered by your blind score before seeing any numbers.</p>
-          </div>
-          <div id="sort-toggle" class="segmented" role="group" aria-label="Sort ranking" hidden>
-            <button id="sort-score-btn" type="button" class="seg-btn is-active" aria-pressed="true">By your score</button>
-            <button id="sort-perf-btn" type="button" class="seg-btn" aria-pressed="false">By performance</button>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table class="compare-table">
-            <thead>
-              <tr>
-                <th class="num">#</th>
-                <th>Reel</th>
-                <th>Score</th>
-                <th>Tags</th>
-                <th class="num col-revealed" hidden>Views</th>
-                <th class="num col-revealed" hidden>Likes</th>
-                <th class="num col-revealed" hidden>Comments</th>
-                <th class="num col-revealed" hidden>Perf #</th>
-                <th class="col-revealed" hidden>Match</th>
-                <th class="num"></th>
-              </tr>
-            </thead>
-            <tbody id="comparison-tbody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section id="match-section" class="card section-card" hidden>
-        <div class="section-header">
-          <div>
-            <h2 class="section-title">Reviewer accuracy</h2>
-            <p id="primary-metric-label" class="section-sub"></p>
-          </div>
-        </div>
-        <div id="match-body" class="outliers-grid"></div>
-      </section>
-
-      <section id="perf-breakdown-section" class="card section-card" hidden>
-        <h2 class="section-title">Performance breakdown</h2>
-        <div id="perf-breakdown-body" class="breakdown-grid"></div>
-      </section>
-
-      <section id="insights-section" class="card section-card" hidden>
-        <h2 class="section-title">What works</h2>
-        <p id="insights-summary" class="section-sub"></p>
-        <div id="insights-bars" class="bars-list"></div>
-      </section>
-
-      <p id="coverage-line" class="footnote" hidden></p>
+      <div id="report-body-mount"></div>
     </main>
   </div>
 
   <script src="../lib/storage.js"></script>
   <script src="../lib/analysis.js"></script>
   <script src="../lib/design.js"></script>
+  <script src="../lib/report-view.js"></script>
   <script src="report.js"></script>
 </body>
 </html>

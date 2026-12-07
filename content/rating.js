@@ -5,6 +5,7 @@
   const Storage = window.BlindReelStorage;
   const Analysis = window.BlindReelAnalysis;
   const Design = window.BlindReelDesign;
+  const ReportView = window.BlindReelReportView;
 
   let hostEl = null;
   let shadowRoot = null;
@@ -484,23 +485,18 @@
     let perfRank = null;
     let verdict = null;
     let verdictType = "match";
+    let verdictDetail = "";
     let totalRatedWithMetric = 0;
 
     if (analysis.ready) {
-      perfRank = analysis.perfRankMap.get(currentCtx.reelId) || null;
+      const matchInfo = analysis.matchMap.get(currentCtx.reelId);
       totalRatedWithMetric = analysis.sampleSize;
-      const val = m[analysis.metricKey];
-      if (typeof val === "number" && typeof state.score === "number") {
-        const match = Analysis.classifyMatch(state.score, val, analysis.medianMetric);
-        if (match === "underrated") {
-          verdict = "You underrated it";
-          verdictType = "shift";
-        } else if (match === "overrated") {
-          verdict = "You overrated it";
-          verdictType = "shift";
-        } else {
-          verdict = "Matches";
-          verdictType = "match";
+      if (matchInfo) {
+        perfRank = matchInfo.perfRank;
+        verdict = matchInfo.label;
+        verdictType = matchInfo.key === "inline" ? "match" : "shift";
+        if (typeof state.score === "number") {
+          verdictDetail = `You rated it ${state.score}/5 and it performed #${perfRank} of ${totalRatedWithMetric}.`;
         }
       }
     }
@@ -512,7 +508,8 @@
       perfRank,
       totalRatedWithMetric,
       verdict,
-      verdictType
+      verdictType,
+      verdictDetail
     };
   }
 
@@ -677,6 +674,13 @@
         vRow.appendChild(chip);
         card.appendChild(vRow);
       }
+
+      if (revealData.verdictDetail) {
+        const detail = document.createElement("p");
+        detail.className = "hint";
+        detail.textContent = revealData.verdictDetail;
+        card.appendChild(detail);
+      }
     }
 
     shadowRoot.appendChild(card);
@@ -765,30 +769,48 @@
     revealChangeListener = cb;
   }
 
-  // --- Part B2: In-Instagram Profile Compare Panel ---
+  // --- Part B2 & C2/C3: In-Instagram Profile Compare Panel + Expanded Report Sheet ---
   let compareHost = null;
   let compareShadow = null;
   let compareOpen = false;
+  let sheetOpen = false;
+  let sheetRevealed = false;
+  let sheetSortMode = "perf";
+  let sheetEscListener = null;
   let compareProfile = null;
 
   const COMPARE_STYLES = `
     ${Design ? Design.SHADOW_BASE_CSS : ""}
+    ${ReportView ? ReportView.REPORT_VIEW_CSS : ""}
 
     :host {
       position: fixed;
-      right: 20px;
+      left: 50%;
       bottom: 20px;
+      transform: translateX(-50%);
       z-index: 2147482900;
     }
 
     :host([data-open="true"]) {
+      left: auto;
+      right: 20px;
       top: 72px;
       bottom: 20px;
+      transform: none;
+    }
+
+    :host([data-sheet="true"]) {
+      inset: 0;
+      left: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      transform: none;
     }
 
     .pill {
       border-radius: var(--radius-pill);
-      padding: 8px 14px;
+      padding: 8px 16px;
       cursor: pointer;
       color: var(--label);
       font-size: 13px;
@@ -818,6 +840,24 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+    }
+
+    .panel-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .expand-btn {
+      background: var(--surface-2);
+      color: var(--label);
+      border: none;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
     }
 
     .panel-title {
@@ -984,10 +1024,103 @@
       font-size: 13px;
       color: var(--label-2);
     }
+
+    /* C3: Centered expanded glass sheet (~880px, up to 80vh) */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.36);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .sheet {
+      width: min(880px, calc(100vw - 32px));
+      max-height: 80vh;
+      border-radius: var(--radius-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: br-enter 140ms var(--ease-out);
+    }
+
+    .sheet-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--separator);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sheet-header-left,
+    .sheet-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-body {
+      overflow-y: auto;
+      padding: 16px 20px 24px;
+      background: var(--bg);
+    }
+
+    .sheet-mode-seg {
+      display: inline-flex;
+      background: var(--surface-2);
+      border-radius: var(--radius-control);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .sheet-seg-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--label-2);
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .sheet-seg-btn.is-active {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
   `;
+
+  function attachSheetEsc() {
+    if (sheetEscListener) return;
+    sheetEscListener = (e) => {
+      if (e.key === "Escape" && sheetOpen) {
+        sheetOpen = false;
+        detachSheetEsc();
+        renderCompare();
+      }
+    };
+    document.addEventListener("keydown", sheetEscListener);
+  }
+
+  function detachSheetEsc() {
+    if (!sheetEscListener) return;
+    document.removeEventListener("keydown", sheetEscListener);
+    sheetEscListener = null;
+  }
 
   function destroyCompare() {
     compareOpen = false;
+    sheetOpen = false;
+    sheetRevealed = false;
+    detachSheetEsc();
     compareProfile = null;
     if (compareHost) {
       compareHost.remove();
@@ -999,11 +1132,14 @@
   async function renderCompare() {
     if (!compareShadow || !compareProfile || !Storage || !Analysis) return;
     const reels = await Storage.listReels(compareProfile);
-    const rated = reels.filter((r) => typeof r.score === "number");
+    const rated = reels
+      .filter((r) => typeof r.score === "number")
+      .sort((a, b) => b.score - a.score || (b.updatedAt || 0) - (a.updatedAt || 0));
     const analysis = Analysis.analyzeProfile(rated);
 
     if (compareHost) {
-      compareHost.setAttribute("data-open", String(compareOpen));
+      compareHost.setAttribute("data-open", String(compareOpen && !sheetOpen));
+      compareHost.setAttribute("data-sheet", String(sheetOpen));
       if (Design) compareHost.setAttribute("data-theme", Design.detectHostTheme());
     }
 
@@ -1012,6 +1148,108 @@
     style.textContent = COMPARE_STYLES;
     compareShadow.appendChild(style);
 
+    if (sheetOpen && ReportView) {
+      const backdrop = document.createElement("div");
+      backdrop.className = "sheet-backdrop";
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) {
+          sheetOpen = false;
+          detachSheetEsc();
+          renderCompare();
+        }
+      });
+
+      const sheet = document.createElement("div");
+      sheet.className = "sheet glass";
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-label", `@${compareProfile} report`);
+
+      const header = document.createElement("div");
+      header.className = "sheet-header";
+
+      const left = document.createElement("div");
+      left.className = "sheet-header-left";
+      const title = document.createElement("h2");
+      title.className = "panel-title";
+      title.textContent = `@${compareProfile}`;
+      const sub = document.createElement("span");
+      sub.className = "footer-meta";
+      sub.textContent = `${rated.length} rated of ${reels.length} seen`;
+      left.append(title, sub);
+
+      const right = document.createElement("div");
+      right.className = "sheet-header-right";
+
+      const seg = document.createElement("div");
+      seg.className = "sheet-mode-seg";
+      seg.setAttribute("role", "group");
+      seg.setAttribute("aria-label", "View mode");
+
+      const blindBtn = document.createElement("button");
+      blindBtn.type = "button";
+      blindBtn.className = `sheet-seg-btn${!sheetRevealed ? " is-active" : ""}`;
+      blindBtn.textContent = "Blind";
+      blindBtn.addEventListener("click", () => {
+        if (!sheetRevealed) return;
+        sheetRevealed = false;
+        renderCompare();
+      });
+
+      const revBtn = document.createElement("button");
+      revBtn.type = "button";
+      revBtn.className = `sheet-seg-btn${sheetRevealed ? " is-active" : ""}`;
+      revBtn.textContent = "Revealed";
+      revBtn.addEventListener("click", () => {
+        if (sheetRevealed) return;
+        sheetRevealed = true;
+        sheetSortMode = "perf";
+        renderCompare();
+      });
+      seg.append(blindBtn, revBtn);
+
+      const openTabBtn = document.createElement("button");
+      openTabBtn.type = "button";
+      openTabBtn.className = "report-link";
+      openTabBtn.innerHTML = `<span>Open in new tab</span>${icon("chevronRight", 14)}`;
+      openTabBtn.addEventListener("click", () => {
+        chrome.runtime.sendMessage({ type: "OPEN_REPORT", profile: compareProfile });
+      });
+
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "close-btn";
+      closeBtn.setAttribute("aria-label", "Close report sheet");
+      closeBtn.innerHTML = icon("x", 16);
+      closeBtn.addEventListener("click", () => {
+        sheetOpen = false;
+        detachSheetEsc();
+        renderCompare();
+      });
+
+      right.append(seg, openTabBtn, closeBtn);
+      header.append(left, right);
+
+      const body = document.createElement("div");
+      body.className = "sheet-body";
+      ReportView.renderReportBody(body, {
+        username: compareProfile,
+        ratedReels: rated,
+        totalSeen: reels.length,
+        analysis,
+        isRevealed: sheetRevealed,
+        sortMode: sheetSortMode,
+        onSortChange: (nextSort) => {
+          sheetSortMode = nextSort;
+          renderCompare();
+        }
+      });
+
+      sheet.append(header, body);
+      backdrop.appendChild(sheet);
+      compareShadow.appendChild(backdrop);
+      return;
+    }
+
     if (!compareOpen) {
       const pill = document.createElement("button");
       pill.type = "button";
@@ -1019,7 +1257,7 @@
       pill.textContent = `Compare (${rated.length})`;
       pill.addEventListener("click", () => {
         compareOpen = true;
-        setSessionRevealed(true);
+        if (analysis.ready) setSessionRevealed(true);
         renderCompare();
       });
       compareShadow.appendChild(pill);
@@ -1035,6 +1273,21 @@
     title.className = "panel-title";
     title.textContent = "Compare";
 
+    const headerActions = document.createElement("div");
+    headerActions.className = "panel-header-actions";
+
+    const expandBtn = document.createElement("button");
+    expandBtn.type = "button";
+    expandBtn.className = "expand-btn";
+    expandBtn.textContent = "Expand";
+    expandBtn.addEventListener("click", () => {
+      sheetOpen = true;
+      sheetRevealed = false; // C3: starts in blind state each time
+      sheetSortMode = "perf";
+      attachSheetEsc();
+      renderCompare();
+    });
+
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "close-btn";
@@ -1044,13 +1297,16 @@
       compareOpen = false;
       renderCompare();
     });
-    header.append(title, closeBtn);
+    headerActions.append(expandBtn, closeBtn);
+    header.append(title, headerActions);
     panel.appendChild(header);
 
     if (!analysis.ready) {
       const empty = document.createElement("p");
       empty.className = "empty-msg";
-      empty.textContent = "Scroll the Reels tab so view counts are captured, then reopen Compare.";
+      empty.textContent = rated.length < 3
+        ? `Rate ${3 - rated.length} more reel(s) with captured views or likes to see accuracy stats.`
+        : "Scroll the Reels tab so view counts are captured, then reopen Compare.";
       panel.appendChild(empty);
     } else {
       const summary = document.createElement("div");
@@ -1081,11 +1337,12 @@
         .sort((a, b) => b.metrics[analysis.metricKey] - a.metrics[analysis.metricKey]);
 
       for (const r of sorted) {
-        const perfRank = analysis.perfRankMap.get(r.reelId);
-        const match = Analysis.classifyMatch(r.score, r.metrics[analysis.metricKey], analysis.medianMetric);
-        const glyphName = match === "underrated" ? "arrowUp" : match === "overrated" ? "arrowDown" : "check";
-        const glyphCls = match === "match" ? "match-ok" : "match-shift";
-        const label = r.caption || r.note || `Reel · ${r.reelId.slice(0, 6)}`;
+        const matchInfo = analysis.matchMap.get(r.reelId);
+        const glyphName =
+          matchInfo.key === "beat" ? "arrowUp" :
+          matchInfo.key === "below" ? "arrowDown" : "check";
+        const glyphCls = matchInfo.key === "inline" ? "match-ok" : "match-shift";
+        const label = ReportView ? ReportView.formatReelLabel(r) : (r.caption || r.note || `Reel · ${r.reelId.slice(0, 6)}`);
 
         const row = document.createElement("div");
         row.className = "row";
@@ -1094,8 +1351,8 @@
           <span class="row-right">
             <span class="grade-chip grade-${r.score}">You ${r.score}</span>
             <span class="row-views">${formatCompact(r.metrics[analysis.metricKey])}</span>
-            <span class="row-rank">#${perfRank}</span>
-            <span class="match-glyph ${glyphCls}">${icon(glyphName, 14)}</span>
+            <span class="row-rank">#${matchInfo.perfRank}</span>
+            <span class="match-glyph ${glyphCls}" title="${matchInfo.label}">${icon(glyphName, 14)}</span>
           </span>
         `;
         listGroup.appendChild(row);
@@ -1131,11 +1388,12 @@
         compareHost = null;
         compareShadow = null;
       }
+      detachSheetEsc();
       return;
     }
 
     const stats = await Storage.getStats(ctx.profileUsername);
-    if (stats.rated < 3) {
+    if (stats.rated < 1) {
       destroyCompare();
       return;
     }
