@@ -4,92 +4,128 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BlindReel Report</title>
+  <link rel="stylesheet" href="../lib/tokens.css">
   <link rel="stylesheet" href="report.css">
 </head>
 <body>
-  <div class="page">
-    <header class="top-bar">
-      <div class="identity">
-        <div class="brand-row">
-          <span class="brand">BlindReel</span>
-          <select id="profile-select" class="profile-select" aria-label="Switch profile" hidden></select>
+  <header class="sticky-bar glass">
+    <div class="bar-inner">
+      <div class="bar-left">
+        <span class="brand">BlindReel</span>
+        <div class="menu-wrap">
+          <button id="profile-pill-btn" type="button" class="pill-btn" aria-haspopup="menu" aria-expanded="false">
+            <span id="profile-pill-label">@profile</span>
+            <span class="btn-icon" data-icon="chevronDown"></span>
+          </button>
+          <div id="profile-menu" class="menu-popover glass" role="menu" hidden></div>
         </div>
-        <h1 id="profile-heading" class="profile-heading">@profile</h1>
-        <p id="profile-counts" class="profile-counts">0 rated of 0 seen</p>
-        <p id="coverage-line" class="coverage-line" hidden></p>
       </div>
 
-      <div class="actions" role="toolbar" aria-label="Report actions">
+      <div class="bar-right">
+        <div id="reveal-segmented" class="segmented" role="group" aria-label="View mode">
+          <button id="mode-blind-btn" type="button" class="seg-btn is-active" aria-pressed="true">Blind</button>
+          <button id="mode-revealed-btn" type="button" class="seg-btn" aria-pressed="false">Revealed</button>
+        </div>
+
         <div class="menu-wrap">
           <button id="export-menu-btn" type="button" class="btn" aria-haspopup="menu" aria-expanded="false">
-            Export ▾
+            <span>Export</span>
+            <span class="btn-icon" data-icon="chevronDown"></span>
           </button>
-          <div id="export-menu" class="menu-popover" role="menu" hidden>
-            <button id="copy-report-btn" type="button" class="menu-item" role="menuitem">Copy report</button>
-            <button id="download-csv-btn" type="button" class="menu-item" role="menuitem">Download CSV</button>
+          <div id="export-menu" class="menu-popover glass" role="menu" hidden>
+            <button id="copy-report-btn" type="button" class="menu-item" role="menuitem">
+              <span class="item-icon" data-icon="copy"></span><span>Copy report</span>
+            </button>
+            <button id="download-csv-btn" type="button" class="menu-item" role="menuitem">
+              <span class="item-icon" data-icon="download"></span><span>Download CSV</span>
+            </button>
             <hr class="menu-sep">
-            <button id="backup-json-btn" type="button" class="menu-item" role="menuitem">Backup (JSON)</button>
-            <button id="import-json-btn" type="button" class="menu-item" role="menuitem">Import backup</button>
+            <button id="backup-json-btn" type="button" class="menu-item" role="menuitem">
+              <span class="item-icon" data-icon="download"></span><span>Backup (JSON)</span>
+            </button>
+            <button id="import-json-btn" type="button" class="menu-item" role="menuitem">
+              <span class="item-icon" data-icon="upload"></span><span>Import backup</span>
+            </button>
           </div>
           <input id="import-file-input" type="file" accept=".json,application/json" hidden>
         </div>
 
         <div class="menu-wrap">
-          <button id="more-menu-btn" type="button" class="btn" aria-label="More profile actions" aria-haspopup="menu" aria-expanded="false">
-            ⋯
+          <button id="more-menu-btn" type="button" class="icon-btn" aria-label="More profile actions" aria-haspopup="menu" aria-expanded="false">
+            <span data-icon="more"></span>
           </button>
-          <div id="more-menu" class="menu-popover" role="menu" hidden>
-            <button id="cleanup-empty-btn" type="button" class="menu-item" role="menuitem">Clean up empty profiles</button>
+          <div id="more-menu" class="menu-popover glass" role="menu" hidden>
+            <button id="cleanup-empty-btn" type="button" class="menu-item" role="menuitem">
+              <span>Clean up empty profiles</span>
+            </button>
             <hr class="menu-sep">
-            <button id="clear-profile-btn" type="button" class="menu-item menu-danger" role="menuitem">Clear this profile's data</button>
-            <button id="cancel-clear-btn" type="button" class="menu-item" role="menuitem" hidden>Cancel clear</button>
+            <button id="clear-profile-btn" type="button" class="menu-item menu-danger" role="menuitem">
+              <span class="item-icon" data-icon="trash"></span><span id="clear-btn-label">Clear this profile's data</span>
+            </button>
+            <button id="cancel-clear-btn" type="button" class="menu-item" role="menuitem" hidden>
+              <span>Cancel clear</span>
+            </button>
           </div>
         </div>
       </div>
-    </header>
+    </div>
+  </header>
+
+  <div class="page">
+    <section class="page-intro">
+      <h1 id="profile-heading" class="profile-heading">@profile</h1>
+      <p id="profile-counts" class="profile-counts">0 rated of 0 seen</p>
+    </section>
 
     <div id="feedback-banner" class="banner" role="status" aria-live="polite" hidden></div>
 
     <main id="report-main" class="main">
       <section id="empty-state" class="card empty-state" hidden>
-        <h2>No rated reels yet</h2>
+        <div class="empty-glyph" data-icon="eyeOff"></div>
         <p id="empty-state-text">Open instagram.com with Blind mode on, watch a reel, and rate it 1–5 to build your report.</p>
       </section>
 
-      <section id="ranking-section" class="section" hidden>
+      <section id="summary-tiles" class="summary-grid" hidden>
+        <div class="stat-tile">
+          <span class="stat-label">Reels rated</span>
+          <span id="tile-rated" class="stat-num">0</span>
+        </div>
+        <div id="tile-accuracy-wrap" class="stat-tile" hidden>
+          <span class="stat-label">Accuracy</span>
+          <span id="tile-accuracy" class="stat-num">—</span>
+        </div>
+        <div id="tile-hit-wrap" class="stat-tile" hidden>
+          <span class="stat-label">Hit rate</span>
+          <span id="tile-hit" class="stat-num">—</span>
+        </div>
+      </section>
+
+      <section id="ranking-section" class="card section-card" hidden>
         <div class="section-header">
           <div>
-            <h2>Your ranking</h2>
-            <p class="section-sub">Sorted by your blind score before seeing any numbers.</p>
+            <h2 class="section-title">Ranking</h2>
+            <p id="ranking-sub" class="section-sub">Ordered by your blind score before seeing any numbers.</p>
           </div>
-          <div class="ranking-controls">
-            <div id="sort-toggle" class="segmented" role="group" aria-label="Sort ranking" hidden>
-              <button id="sort-score-btn" type="button" class="seg-btn is-active" aria-pressed="true">By your score</button>
-              <button id="sort-perf-btn" type="button" class="seg-btn" aria-pressed="false">By performance</button>
-            </div>
-            <button id="reveal-btn" type="button" class="btn btn-primary btn-lg" aria-pressed="false">
-              Reveal numbers
-            </button>
+          <div id="sort-toggle" class="segmented" role="group" aria-label="Sort ranking" hidden>
+            <button id="sort-score-btn" type="button" class="seg-btn is-active" aria-pressed="true">By your score</button>
+            <button id="sort-perf-btn" type="button" class="seg-btn" aria-pressed="false">By performance</button>
           </div>
         </div>
 
-        <div id="ranking-list-wrap">
-          <ol id="ranking-list" class="ranking-list"></ol>
-        </div>
-
-        <div id="comparison-table-wrap" class="table-wrap" hidden>
+        <div class="table-wrap">
           <table class="compare-table">
             <thead>
               <tr>
-                <th>Your rank</th>
+                <th class="num">#</th>
                 <th>Reel</th>
                 <th>Score</th>
                 <th>Tags</th>
-                <th class="num">Views</th>
-                <th class="num">Likes</th>
-                <th class="num">Comments</th>
-                <th class="num">Perf rank</th>
-                <th>Match</th>
+                <th class="num col-revealed" hidden>Views</th>
+                <th class="num col-revealed" hidden>Likes</th>
+                <th class="num col-revealed" hidden>Comments</th>
+                <th class="num col-revealed" hidden>Perf #</th>
+                <th class="col-revealed" hidden>Match</th>
+                <th class="num"></th>
               </tr>
             </thead>
             <tbody id="comparison-tbody"></tbody>
@@ -97,31 +133,34 @@
         </div>
       </section>
 
-      <section id="match-section" class="card match-card" hidden>
-        <div class="match-header">
+      <section id="match-section" class="card section-card" hidden>
+        <div class="section-header">
           <div>
-            <h2>Reviewer accuracy</h2>
+            <h2 class="section-title">Reviewer accuracy</h2>
             <p id="primary-metric-label" class="section-sub"></p>
           </div>
         </div>
-        <div id="match-body"></div>
+        <div id="match-body" class="outliers-grid"></div>
       </section>
 
-      <section id="perf-breakdown-section" class="card insights-card" hidden>
-        <h2>Performance breakdown</h2>
+      <section id="perf-breakdown-section" class="card section-card" hidden>
+        <h2 class="section-title">Performance breakdown</h2>
         <div id="perf-breakdown-body" class="breakdown-grid"></div>
       </section>
 
-      <section id="insights-section" class="card insights-card" hidden>
-        <h2>What works</h2>
+      <section id="insights-section" class="card section-card" hidden>
+        <h2 class="section-title">What works</h2>
         <p id="insights-summary" class="section-sub"></p>
-        <div id="insights-bars" class="insights-bars"></div>
+        <div id="insights-bars" class="bars-list"></div>
       </section>
+
+      <p id="coverage-line" class="footnote" hidden></p>
     </main>
   </div>
 
   <script src="../lib/storage.js"></script>
   <script src="../lib/analysis.js"></script>
+  <script src="../lib/design.js"></script>
   <script src="report.js"></script>
 </body>
 </html>

@@ -4,12 +4,22 @@
   const toggle = document.getElementById("blind-toggle");
   const statusEl = document.getElementById("tab-status");
   const profileStatsEl = document.getElementById("profile-stats");
+  const progressEl = document.getElementById("profile-progress");
   const openReportBtn = document.getElementById("open-report-btn");
   const reportHelperEl = document.getElementById("report-helper");
   const openAllBtn = document.getElementById("open-all-btn");
   const Storage = window.BlindReelStorage;
+  const Design = window.BlindReelDesign;
 
   let activeProfileUsername = null;
+
+  function mountIcons() {
+    if (!Design) return;
+    document.querySelectorAll("[data-icon]").forEach((el) => {
+      const name = el.getAttribute("data-icon");
+      el.innerHTML = Design.iconHtml(name, 16);
+    });
+  }
 
   function setStatus(active) {
     if (active) {
@@ -24,13 +34,17 @@
   async function updateProfileStats(profileUsername) {
     activeProfileUsername = profileUsername;
     if (!profileUsername || !Storage) {
-      profileStatsEl.textContent = "Open a profile to start rating.";
+      profileStatsEl.textContent = "Open a profile to start rating";
+      progressEl.style.width = "0%";
       openReportBtn.disabled = true;
       reportHelperEl.hidden = true;
       return;
     }
     const { total, rated } = await Storage.getStats(profileUsername);
-    profileStatsEl.textContent = `Rated on this profile: ${rated} of ${total}`;
+    profileStatsEl.textContent = `${rated} of ${total}`;
+    const pct = total > 0 ? Math.min(100, Math.round((rated / total) * 100)) : 0;
+    progressEl.style.width = `${pct}%`;
+
     const canOpen = rated >= 1;
     openReportBtn.disabled = !canOpen;
     reportHelperEl.hidden = canOpen;
@@ -65,6 +79,7 @@
   }
 
   function init() {
+    mountIcons();
     chrome.storage.local.get({ blindMode: false }, (result) => {
       toggle.checked = Boolean(result.blindMode);
     });

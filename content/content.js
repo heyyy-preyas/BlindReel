@@ -4,6 +4,7 @@
   const CFG = window.BLINDREEL_CONFIG;
   const Storage = window.BlindReelStorage;
   const Analysis = window.BlindReelAnalysis;
+  const Design = window.BlindReelDesign;
   const Capture = window.BlindReelCapture;
   const Rating = window.BlindReelRating;
   const Compare = window.BlindReelCompare;
@@ -266,6 +267,7 @@
       if (analysis.ready) perfRankMap = analysis.perfRankMap;
     }
 
+    const theme = Design ? Design.detectHostTheme() : "light";
     const tiles = document.querySelectorAll(CFG.selectors.gridTileLinks);
     for (const tile of tiles) {
       const existingBadge = tile.querySelector(`.${CFG.ui.gridBadgeClass}`);
@@ -286,10 +288,14 @@
           if (existingBadge.textContent !== label) {
             existingBadge.textContent = label;
           }
+          if (existingBadge.getAttribute("data-theme") !== theme) {
+            existingBadge.setAttribute("data-theme", theme);
+          }
         } else {
           const badge = document.createElement("span");
           badge.className = CFG.ui.gridBadgeClass;
           badge.setAttribute("aria-hidden", "true");
+          badge.setAttribute("data-theme", theme);
           badge.textContent = label;
           tile.appendChild(badge);
         }
@@ -430,6 +436,15 @@
         });
       }
     });
+
+    if (Design) {
+      Design.observeHostTheme((theme) => {
+        const badges = document.querySelectorAll(`.${CFG.ui.gridBadgeClass}`);
+        for (const b of badges) {
+          b.setAttribute("data-theme", theme);
+        }
+      });
+    }
 
     window.addEventListener("popstate", scheduleScan);
     window.addEventListener("hashchange", scheduleScan);

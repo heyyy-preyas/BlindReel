@@ -23,6 +23,7 @@
       "js": [
         "lib/storage.js",
         "lib/analysis.js",
+        "lib/design.js",
         "content/selectors.js",
         "content/capture.js",
         "content/rating.js",

@@ -4,41 +4,65 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BlindReel</title>
+  <link rel="stylesheet" href="../lib/tokens.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <main class="container">
     <header class="header">
-      <span class="brand">BlindReel</span>
+      <img src="../icons/icon48.png" alt="" class="app-icon" width="28" height="28">
+      <div class="header-text">
+        <h1 class="brand">BlindReel</h1>
+        <p class="subtitle">Judge reels without the numbers</p>
+      </div>
     </header>
 
-    <section class="card">
-      <div class="toggle-row">
-        <div class="label-group">
-          <label for="blind-toggle" class="toggle-label">Blind mode</label>
-          <p class="description">Hide likes, comments, shares, saves and views.</p>
+    <section class="group-wrap">
+      <div class="group">
+        <div class="row">
+          <label for="blind-toggle" class="row-label">Blind mode</label>
+          <label class="switch" aria-label="Toggle Blind mode">
+            <input id="blind-toggle" type="checkbox">
+            <span class="slider"></span>
+          </label>
         </div>
-        <label class="switch" aria-label="Toggle Blind mode">
-          <input id="blind-toggle" type="checkbox">
-          <span class="slider"></span>
-        </label>
+      </div>
+      <p class="footnote">Hides likes, comments, shares, saves and views.</p>
+    </section>
+
+    <section class="group-wrap">
+      <div class="group">
+        <div class="row row-col">
+          <div class="row-top">
+            <span class="row-label">Rated</span>
+            <span id="profile-stats" class="row-value">Open a profile</span>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div id="profile-progress" class="progress-fill"></div>
+          </div>
+        </div>
+        <button id="open-report-btn" type="button" class="row row-btn" disabled>
+          <span class="row-label">Open report</span>
+          <span class="row-chevron" data-icon="chevronRight"></span>
+        </button>
+      </div>
+      <p id="report-helper" class="footnote" hidden>Rate at least 1 reel on this profile to open its report.</p>
+    </section>
+
+    <section class="group-wrap">
+      <div class="group">
+        <button id="open-all-btn" type="button" class="row row-btn">
+          <span class="row-label">All profiles &amp; backup</span>
+          <span class="row-chevron" data-icon="chevronRight"></span>
+        </button>
       </div>
     </section>
 
-    <p class="profile-stats" id="profile-stats">Open a profile to start rating.</p>
-
-    <div class="report-actions">
-      <button id="open-report-btn" type="button" class="report-btn" disabled>Open report</button>
-      <p id="report-helper" class="helper-text" hidden>Rate at least 1 reel on this profile to open its report.</p>
-    </div>
-
-    <footer class="footer-row">
-      <span class="status" id="tab-status">Checking tab...</span>
-      <button id="open-all-btn" type="button" class="footer-link">Backup / all profiles</button>
-    </footer>
+    <footer class="footnote status" id="tab-status">Checking tab...</footer>
   </main>
 
   <script src="../lib/storage.js"></script>
+  <script src="../lib/design.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

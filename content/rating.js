@@ -4,11 +4,13 @@
   const CFG = window.BLINDREEL_CONFIG;
   const Storage = window.BlindReelStorage;
   const Analysis = window.BlindReelAnalysis;
+  const Design = window.BlindReelDesign;
 
   let hostEl = null;
   let shadowRoot = null;
   let isFirstMount = true;
   let keyListener = null;
+  let stopThemeObs = null;
   let saveTimer = null;
   let pendingSaveJob = null;
   let statusTimer = null;
@@ -33,63 +35,12 @@
     comments: null,
     perfRank: null,
     totalRatedWithMetric: 0,
-    verdict: null
+    verdict: null,
+    verdictType: "match"
   };
 
-  const SHARED_TOKENS = `
-    :host {
-      all: initial;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    .theme {
-      --bg: rgba(255, 255, 255, 0.92);
-      --surface: #f4f4f5;
-      --text: #18181b;
-      --muted: #71717a;
-      --border: #e4e4e7;
-      --accent: #4f46e5;
-      --accent-text: #ffffff;
-      --saved: #16a34a;
-      --radius: 12px;
-      --shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      .theme {
-        --bg: rgba(24, 24, 27, 0.90);
-        --surface: #27272a;
-        --text: #fafafa;
-        --muted: #a1a1aa;
-        --border: #3f3f46;
-        --accent: #6366f1;
-        --accent-text: #ffffff;
-        --saved: #4ade80;
-        --shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
-      }
-    }
-
-    @keyframes br-in {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
-      }
-    }
-  `;
-
   const RATING_STYLES = `
-    ${SHARED_TOKENS}
+    ${Design ? Design.SHADOW_BASE_CSS : ""}
 
     :host {
       position: fixed;
@@ -99,100 +50,119 @@
     }
 
     .card {
-      width: 240px;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+      width: 244px;
+      border-radius: var(--radius-card);
       padding: 12px;
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(12px);
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
 
     .card.is-entering {
-      animation: br-in 0.14s ease-out;
+      animation: br-enter 140ms var(--ease-out);
     }
 
     .pill {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 12px;
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(12px);
+      border-radius: var(--radius-pill);
+      padding: 7px 12px;
       display: inline-flex;
       align-items: center;
       gap: 8px;
       cursor: pointer;
-      font-size: 12px;
+      color: var(--label);
+      font-size: 13px;
       font-weight: 600;
+      font-family: inherit;
+      transition: transform 140ms var(--ease-out);
+    }
+
+    .pill:active {
+      transform: scale(0.97);
+    }
+
+    .pill-score {
+      color: var(--label-2);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill-icon {
+      display: inline-flex;
+      color: var(--label-2);
     }
 
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
 
     .title {
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
-      color: var(--text);
+      letter-spacing: -0.01em;
+      color: var(--label);
     }
 
     .icon-btn {
       background: transparent;
       border: none;
-      color: var(--muted);
+      color: var(--label-2);
       cursor: pointer;
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
-      font-size: 15px;
-      line-height: 1;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
     }
 
     .icon-btn:hover {
-      background: var(--surface);
-      color: var(--text);
+      background: var(--surface-2);
+      color: var(--label);
     }
 
-    /* Compact segmented 1-5 control */
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .score-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
     .scores {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-      background: var(--surface);
+      padding: 2px;
+      gap: 2px;
+      background: var(--surface-2);
+      border-radius: var(--radius-control);
     }
 
     .score-btn {
-      height: 30px;
+      height: 28px;
       border: none;
-      border-right: 1px solid var(--border);
+      border-radius: 8px;
       background: transparent;
-      color: var(--text);
-      font-size: 12px;
+      color: var(--label);
+      font-size: 13px;
       font-weight: 600;
+      font-family: inherit;
       font-variant-numeric: tabular-nums;
       cursor: pointer;
-      transition: background-color 0.12s ease, color 0.12s ease;
-    }
-
-    .score-btn:last-child {
-      border-right: none;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
     }
 
     .score-btn:hover:not(.is-selected) {
-      background: rgba(128, 128, 128, 0.12);
+      background: var(--separator);
+    }
+
+    .score-btn:active {
+      transform: scale(0.97);
     }
 
     .score-btn.is-selected {
@@ -200,143 +170,166 @@
       color: var(--accent-text);
     }
 
+    .hint {
+      font-size: 11px;
+      color: var(--label-2);
+      padding-left: 2px;
+    }
+
     .tags {
       display: flex;
       flex-wrap: wrap;
-      gap: 5px;
+      gap: 6px;
     }
 
     .tag-btn {
-      border: 1px solid var(--border);
+      border: 1px solid var(--separator);
       background: transparent;
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 3px 8px;
+      color: var(--label-2);
+      border-radius: var(--radius-pill);
+      padding: 4px 9px;
       font-size: 11px;
       font-weight: 500;
+      font-family: inherit;
       cursor: pointer;
-      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
     }
 
     .tag-btn:hover:not(.is-selected) {
-      color: var(--text);
+      color: var(--label);
     }
 
     .tag-btn.is-selected {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: var(--accent);
+      background: var(--accent-tint);
+      color: var(--accent);
+      border-color: transparent;
+      font-weight: 600;
     }
 
     .note-input {
       width: 100%;
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 9px;
-      font-size: 12px;
+      background: var(--surface-2);
+      color: var(--label);
+      border: none;
+      border-radius: var(--radius-control);
+      padding: 8px 10px;
+      font-size: 13px;
       font-family: inherit;
       outline: none;
     }
 
     .note-input::placeholder {
-      color: var(--muted);
-    }
-
-    .note-input:focus {
-      border-color: var(--accent);
+      color: var(--label-3);
     }
 
     .footer {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      min-height: 16px;
+      min-height: 24px;
     }
 
-    .hint {
-      font-size: 10px;
-      color: var(--muted);
-    }
-
-    .footer-right {
-      display: flex;
+    .reveal-btn {
+      background: transparent;
+      border: none;
+      color: var(--label);
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 5px;
+      padding: 3px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: opacity 140ms var(--ease-out);
+    }
+
+    .reveal-btn:hover:not(:disabled) {
+      color: var(--accent);
+    }
+
+    .reveal-btn:disabled {
+      color: var(--label-3);
+      cursor: not-allowed;
     }
 
     .status {
       font-size: 11px;
       font-weight: 500;
-      color: var(--saved);
+      color: var(--label-2);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       opacity: 0;
-      transition: opacity 0.15s ease;
+      transition: opacity 150ms var(--ease-out);
     }
 
     .status.is-visible {
       opacity: 1;
     }
 
-    .reveal-btn {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 6px;
-      padding: 2px 8px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
+    .status-icon {
+      color: var(--green);
+      display: inline-flex;
     }
 
-    .reveal-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
+    .reveal-group {
+      background: var(--surface-2);
+      border-radius: var(--radius-row);
+      overflow: hidden;
+      animation: br-enter 140ms var(--ease-out);
     }
 
-    .reveal-box {
-      border-top: 1px solid var(--border);
-      padding-top: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 11px;
-      animation: br-in 0.14s ease-out;
-    }
-
-    .reveal-metrics {
-      display: flex;
-      justify-content: space-between;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .reveal-verdict-row {
+    .reveal-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      position: relative;
     }
 
-    .verdict-chip {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      border-radius: 999px;
-      padding: 2px 8px;
-      font-size: 10px;
+    .reveal-row + .reveal-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 10px;
+      right: 0;
+      height: 1px;
+      background: var(--separator);
+    }
+
+    .reveal-key {
+      color: var(--label-2);
+    }
+
+    .reveal-val {
+      color: var(--label);
       font-weight: 600;
     }
 
-    .pill-score {
-      color: var(--muted);
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
+    .verdict-row {
+      display: flex;
+      justify-content: flex-start;
     }
 
-    button:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    .verdict-chip {
+      border-radius: var(--radius-pill);
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .verdict-match {
+      background: var(--green-tint);
+      color: var(--green-ink);
+    }
+
+    .verdict-shift {
+      background: var(--orange-tint);
+      color: var(--orange-ink);
     }
   `;
 
@@ -345,6 +338,10 @@
     if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
     if (n >= 1e3) return `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
     return n.toLocaleString();
+  }
+
+  function icon(name, size = 14) {
+    return Design ? Design.iconHtml(name, size) : "";
   }
 
   function loadCollapsedPref() {
@@ -396,7 +393,6 @@
     if (!currentCtx || !currentCtx.reelId || !Storage) return;
     if (saveTimer !== null) clearTimeout(saveTimer);
 
-    // Capture target reel & snapshot at edit time so navigation never saves to the wrong reel (A4)
     const job = {
       username: currentCtx.reviewedProfile,
       reelId: currentCtx.reelId,
@@ -456,10 +452,21 @@
     keyListener = null;
   }
 
+  function applyHostTheme(theme) {
+    if (hostEl) hostEl.setAttribute("data-theme", theme);
+    if (compareHost) compareHost.setAttribute("data-theme", theme);
+  }
+
   function ensureHost() {
     if (hostEl && document.documentElement.contains(hostEl)) return false;
     hostEl = document.createElement("div");
     hostEl.id = CFG.ui.overlayHostId;
+    if (Design) {
+      hostEl.setAttribute("data-theme", Design.detectHostTheme());
+      if (!stopThemeObs) {
+        stopThemeObs = Design.observeHostTheme(applyHostTheme);
+      }
+    }
     shadowRoot = hostEl.attachShadow({ mode: "open" });
     (document.body || document.documentElement).appendChild(hostEl);
     isFirstMount = true;
@@ -476,6 +483,7 @@
 
     let perfRank = null;
     let verdict = null;
+    let verdictType = "match";
     let totalRatedWithMetric = 0;
 
     if (analysis.ready) {
@@ -484,9 +492,16 @@
       const val = m[analysis.metricKey];
       if (typeof val === "number" && typeof state.score === "number") {
         const match = Analysis.classifyMatch(state.score, val, analysis.medianMetric);
-        verdict =
-          match === "underrated" ? "You underrated it" :
-          match === "overrated" ? "You overrated it" : "Matches";
+        if (match === "underrated") {
+          verdict = "You underrated it";
+          verdictType = "shift";
+        } else if (match === "overrated") {
+          verdict = "You overrated it";
+          verdictType = "shift";
+        } else {
+          verdict = "Matches";
+          verdictType = "match";
+        }
       }
     }
 
@@ -496,7 +511,8 @@
       comments: m.comments ?? null,
       perfRank,
       totalRatedWithMetric,
-      verdict
+      verdict,
+      verdictType
     };
   }
 
@@ -515,12 +531,12 @@
     if (isCollapsed) {
       const pill = document.createElement("button");
       pill.type = "button";
-      pill.className = "pill theme";
+      pill.className = "pill glass";
       pill.title = "Expand BlindReel rating";
       pill.setAttribute("aria-label", "Expand BlindReel rating");
       pill.innerHTML = `<span>BlindReel</span><span class="pill-score">${
         state.score ? `${state.score}/5` : "Unrated"
-      }</span>`;
+      }</span><span class="pill-icon">${icon("chevronRight", 14)}</span>`;
       pill.addEventListener("click", () => {
         saveCollapsedPref(false);
         render();
@@ -531,7 +547,7 @@
     }
 
     const card = document.createElement("div");
-    card.className = `card theme${isFirstMount ? " is-entering" : ""}`;
+    card.className = `card glass${isFirstMount ? " is-entering" : ""}`;
     isFirstMount = false;
 
     const header = document.createElement("div");
@@ -545,7 +561,7 @@
     collapseBtn.className = "icon-btn";
     collapseBtn.title = "Minimize";
     collapseBtn.setAttribute("aria-label", "Minimize rating card");
-    collapseBtn.textContent = "−";
+    collapseBtn.innerHTML = icon("minus", 16);
     collapseBtn.addEventListener("click", () => {
       saveCollapsedPref(true);
       render();
@@ -553,6 +569,8 @@
     header.append(title, collapseBtn);
     card.appendChild(header);
 
+    const scoreGroup = document.createElement("div");
+    scoreGroup.className = "score-group";
     const scoresRow = document.createElement("div");
     scoresRow.className = "scores";
     for (let n = 1; n <= 5; n += 1) {
@@ -568,7 +586,11 @@
       });
       scoresRow.appendChild(btn);
     }
-    card.appendChild(scoresRow);
+    const hint = document.createElement("span");
+    hint.className = "hint";
+    hint.textContent = "Keys 1-5";
+    scoreGroup.append(scoresRow, hint);
+    card.appendChild(scoreGroup);
 
     const tagsRow = document.createElement("div");
     tagsRow.className = "tags";
@@ -604,22 +626,13 @@
 
     const footer = document.createElement("div");
     footer.className = "footer";
-    const hint = document.createElement("span");
-    hint.className = "hint";
-    hint.textContent = "Keys 1–5";
-
-    const footerRight = document.createElement("div");
-    footerRight.className = "footer-right";
-
-    const status = document.createElement("span");
-    status.className = "status";
-    status.id = "br-status";
-    status.textContent = "Saved";
 
     const revealBtn = document.createElement("button");
     revealBtn.type = "button";
     revealBtn.className = "reveal-btn";
-    revealBtn.textContent = isCardRevealed ? "Hide" : "Reveal";
+    revealBtn.innerHTML = `${icon(isCardRevealed ? "eyeOff" : "eye", 15)}<span>${
+      isCardRevealed ? "Hide" : "Reveal"
+    }</span>`;
     revealBtn.disabled = typeof state.score !== "number";
     revealBtn.addEventListener("click", async () => {
       isCardRevealed = !isCardRevealed;
@@ -631,37 +644,39 @@
       render();
     });
 
-    footerRight.append(status, revealBtn);
-    footer.append(hint, footerRight);
+    const status = document.createElement("span");
+    status.className = "status";
+    status.id = "br-status";
+    status.innerHTML = `<span class="status-icon">${icon("check", 13)}</span><span>Saved</span>`;
+
+    footer.append(revealBtn, status);
     card.appendChild(footer);
 
     if (isCardRevealed) {
-      const box = document.createElement("div");
-      box.className = "reveal-box";
-      box.innerHTML = `
-        <div class="reveal-metrics">
-          <span>Views ${formatCompact(revealData.views)}</span>
-          <span>Likes ${formatCompact(revealData.likes)}</span>
-          <span>Comm ${formatCompact(revealData.comments)}</span>
-        </div>
-      `;
-      if (revealData.perfRank || revealData.verdict) {
-        const vRow = document.createElement("div");
-        vRow.className = "reveal-verdict-row";
-        const rankText = document.createElement("span");
-        rankText.textContent = revealData.perfRank
-          ? `Perf #${revealData.perfRank} of ${revealData.totalRatedWithMetric}`
-          : "";
-        vRow.appendChild(rankText);
-        if (revealData.verdict) {
-          const chip = document.createElement("span");
-          chip.className = "verdict-chip";
-          chip.textContent = revealData.verdict;
-          vRow.appendChild(chip);
-        }
-        box.appendChild(vRow);
+      const group = document.createElement("div");
+      group.className = "reveal-group";
+      const rows = [
+        ["Views", formatCompact(revealData.views)],
+        ["Likes", formatCompact(revealData.likes)],
+        ["Comments", formatCompact(revealData.comments)]
+      ];
+      if (revealData.perfRank) {
+        rows.push(["Performance rank", `#${revealData.perfRank} of ${revealData.totalRatedWithMetric}`]);
       }
-      card.appendChild(box);
+      group.innerHTML = rows.map(([k, v]) =>
+        `<div class="reveal-row"><span class="reveal-key">${k}</span><span class="reveal-val">${v}</span></div>`
+      ).join("");
+      card.appendChild(group);
+
+      if (revealData.verdict) {
+        const vRow = document.createElement("div");
+        vRow.className = "verdict-row";
+        const chip = document.createElement("span");
+        chip.className = `verdict-chip ${revealData.verdictType === "match" ? "verdict-match" : "verdict-shift"}`;
+        chip.textContent = revealData.verdict;
+        vRow.appendChild(chip);
+        card.appendChild(vRow);
+      }
     }
 
     shadowRoot.appendChild(card);
@@ -708,7 +723,6 @@
       return;
     }
 
-    // Flush any pending edit for the previous reel before switching (A4)
     await flushPendingSave();
 
     const version = ++contextVersion;
@@ -758,7 +772,7 @@
   let compareProfile = null;
 
   const COMPARE_STYLES = `
-    ${SHARED_TOKENS}
+    ${Design ? Design.SHADOW_BASE_CSS : ""}
 
     :host {
       position: fixed;
@@ -767,88 +781,144 @@
       z-index: 2147482900;
     }
 
+    :host([data-open="true"]) {
+      top: 72px;
+      bottom: 20px;
+    }
+
     .pill {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 7px 14px;
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(12px);
+      border-radius: var(--radius-pill);
+      padding: 8px 14px;
       cursor: pointer;
-      font-size: 12px;
+      color: var(--label);
+      font-size: 13px;
       font-weight: 600;
+      font-family: inherit;
+      transition: transform 140ms var(--ease-out);
+    }
+
+    .pill:active {
+      transform: scale(0.97);
     }
 
     .panel {
-      width: 310px;
-      max-height: 70vh;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(12px);
+      width: 320px;
+      max-height: 100%;
+      border-radius: var(--radius-card);
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      animation: br-in 0.14s ease-out;
+      animation: br-enter 140ms var(--ease-out);
     }
 
     .panel-header {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--separator);
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       gap: 8px;
     }
 
     .panel-title {
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .panel-sub {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 2px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
     }
 
     .close-btn {
       background: transparent;
       border: none;
-      color: var(--muted);
+      color: var(--label-2);
       cursor: pointer;
-      font-size: 16px;
-      line-height: 1;
-      padding: 2px 6px;
-      border-radius: 6px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .close-btn:hover {
-      background: var(--surface);
-      color: var(--text);
+      background: var(--surface-2);
+      color: var(--label);
     }
 
-    .list {
-      overflow-y: auto;
-      padding: 8px 12px;
+    .summary {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--separator);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 10px;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .stat-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-col + .stat-col {
+      border-left: 1px solid var(--separator);
+      padding-left: 14px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--label-2);
+    }
+
+    .stat-num {
+      font-size: 34px;
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .verdict {
+      font-size: 13px;
+      color: var(--label-2);
+      line-height: 1.4;
+    }
+
+    .list-wrap {
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .list-group {
+      background: var(--surface);
+      border-radius: var(--radius-row);
+      overflow: hidden;
     }
 
     .row {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
-      padding: 7px 9px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--surface);
-      font-size: 11px;
+      padding: 10px 12px;
+      font-size: 13px;
+      position: relative;
+    }
+
+    .row + .row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 12px;
+      right: 0;
+      height: 1px;
+      background: var(--separator);
     }
 
     .row-label {
@@ -860,40 +930,59 @@
       font-weight: 500;
     }
 
-    .row-meta {
-      color: var(--muted);
+    .row-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
     }
 
+    .row-views,
+    .row-rank {
+      font-size: 11px;
+      color: var(--label-2);
+    }
+
+    .match-glyph {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .match-ok { color: var(--green-ink); }
+    .match-shift { color: var(--orange-ink); }
+
     .panel-footer {
-      padding: 10px 14px;
-      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      border-top: 1px solid var(--separator);
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
 
+    .footer-meta {
+      font-size: 11px;
+      color: var(--label-2);
+    }
+
     .report-link {
-      background: var(--accent);
-      color: var(--accent-text);
+      background: transparent;
+      color: var(--accent);
       border: none;
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 12px;
+      padding: 4px 2px;
+      font-size: 13px;
       font-weight: 600;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       cursor: pointer;
     }
 
     .empty-msg {
-      padding: 14px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    button:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+      padding: 16px;
+      font-size: 13px;
+      color: var(--label-2);
     }
   `;
 
@@ -913,6 +1002,11 @@
     const rated = reels.filter((r) => typeof r.score === "number");
     const analysis = Analysis.analyzeProfile(rated);
 
+    if (compareHost) {
+      compareHost.setAttribute("data-open", String(compareOpen));
+      if (Design) compareHost.setAttribute("data-theme", Design.detectHostTheme());
+    }
+
     compareShadow.innerHTML = "";
     const style = document.createElement("style");
     style.textContent = COMPARE_STYLES;
@@ -921,7 +1015,7 @@
     if (!compareOpen) {
       const pill = document.createElement("button");
       pill.type = "button";
-      pill.className = "pill theme";
+      pill.className = "pill glass";
       pill.textContent = `Compare (${rated.length})`;
       pill.addEventListener("click", () => {
         compareOpen = true;
@@ -933,37 +1027,24 @@
     }
 
     const panel = document.createElement("div");
-    panel.className = "panel theme";
+    panel.className = "panel glass";
 
     const header = document.createElement("div");
     header.className = "panel-header";
-    const headText = document.createElement("div");
-    const title = document.createElement("div");
+    const title = document.createElement("h2");
     title.className = "panel-title";
-    title.textContent = `@${compareProfile} · Compare`;
-    const sub = document.createElement("div");
-    sub.className = "panel-sub";
-
-    if (analysis.ready) {
-      const hitText = analysis.hitRate.highHitPct !== null
-        ? ` · Top-picks hit ${analysis.hitRate.highHitPct}%`
-        : "";
-      sub.textContent = `Accuracy ${analysis.rankAgreement}% (${analysis.metricKey})${hitText}`;
-    } else {
-      sub.textContent = "Need ≥3 rated reels with captured views or likes.";
-    }
-    headText.append(title, sub);
+    title.textContent = "Compare";
 
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "close-btn";
     closeBtn.setAttribute("aria-label", "Close compare panel");
-    closeBtn.textContent = "×";
+    closeBtn.innerHTML = icon("x", 16);
     closeBtn.addEventListener("click", () => {
       compareOpen = false;
       renderCompare();
     });
-    header.append(headText, closeBtn);
+    header.append(title, closeBtn);
     panel.appendChild(header);
 
     if (!analysis.ready) {
@@ -972,8 +1053,29 @@
       empty.textContent = "Scroll the Reels tab so view counts are captured, then reopen Compare.";
       panel.appendChild(empty);
     } else {
-      const list = document.createElement("div");
-      list.className = "list";
+      const summary = document.createElement("div");
+      summary.className = "summary";
+      const hitText = analysis.hitRate.highHitPct !== null ? `${analysis.hitRate.highHitPct}%` : "—";
+      summary.innerHTML = `
+        <div class="summary-stats">
+          <div class="stat-col">
+            <span class="stat-label">Accuracy</span>
+            <span class="stat-num">${analysis.rankAgreement}%</span>
+          </div>
+          <div class="stat-col">
+            <span class="stat-label">Hit rate</span>
+            <span class="stat-num">${hitText}</span>
+          </div>
+        </div>
+        <p class="verdict">${analysis.verdictSentence}</p>
+      `;
+      panel.appendChild(summary);
+
+      const listWrap = document.createElement("div");
+      listWrap.className = "list-wrap";
+      const listGroup = document.createElement("div");
+      listGroup.className = "list-group";
+
       const sorted = [...rated]
         .filter((r) => typeof r.metrics?.[analysis.metricKey] === "number")
         .sort((a, b) => b.metrics[analysis.metricKey] - a.metrics[analysis.metricKey]);
@@ -981,41 +1083,48 @@
       for (const r of sorted) {
         const perfRank = analysis.perfRankMap.get(r.reelId);
         const match = Analysis.classifyMatch(r.score, r.metrics[analysis.metricKey], analysis.medianMetric);
-        const icon = match === "underrated" ? "↑" : match === "overrated" ? "↓" : "✓";
-        const label = r.caption || r.note || `Reel ${r.reelId.slice(0, 6)}`;
+        const glyphName = match === "underrated" ? "arrowUp" : match === "overrated" ? "arrowDown" : "check";
+        const glyphCls = match === "match" ? "match-ok" : "match-shift";
+        const label = r.caption || r.note || `Reel · ${r.reelId.slice(0, 6)}`;
 
         const row = document.createElement("div");
         row.className = "row";
         row.innerHTML = `
           <span class="row-label" title="${r.reelId}">${label}</span>
-          <span class="row-meta">You ${r.score}/5 · ${formatCompact(r.metrics[analysis.metricKey])} · #${perfRank} ${icon}</span>
+          <span class="row-right">
+            <span class="grade-chip grade-${r.score}">You ${r.score}</span>
+            <span class="row-views">${formatCompact(r.metrics[analysis.metricKey])}</span>
+            <span class="row-rank">#${perfRank}</span>
+            <span class="match-glyph ${glyphCls}">${icon(glyphName, 14)}</span>
+          </span>
         `;
-        list.appendChild(row);
+        listGroup.appendChild(row);
       }
-      panel.appendChild(list);
+
+      listWrap.appendChild(listGroup);
+      panel.appendChild(listWrap);
     }
 
     const footer = document.createElement("div");
     footer.className = "panel-footer";
-    const countSpan = document.createElement("span");
-    countSpan.className = "panel-sub";
-    countSpan.textContent = `${rated.length} rated`;
+    const meta = document.createElement("span");
+    meta.className = "footer-meta";
+    meta.textContent = `@${compareProfile} · ${rated.length} rated`;
 
     const reportBtn = document.createElement("button");
     reportBtn.type = "button";
     reportBtn.className = "report-link";
-    reportBtn.textContent = "Open full report";
+    reportBtn.innerHTML = `<span>Open full report</span>${icon("chevronRight", 14)}`;
     reportBtn.addEventListener("click", () => {
       chrome.runtime.sendMessage({ type: "OPEN_REPORT", profile: compareProfile });
     });
 
-    footer.append(countSpan, reportBtn);
+    footer.append(meta, reportBtn);
     panel.appendChild(footer);
     compareShadow.appendChild(panel);
   }
 
   async function updateCompare(ctx, blindMode) {
-    // Only show Compare pill on profile grid (when rating card is not occupying bottom-right)
     if (!blindMode || !ctx || !ctx.isProfile || ctx.reelId) {
       if (compareHost) {
         compareHost.remove();
@@ -1035,6 +1144,12 @@
     if (!compareHost || !document.documentElement.contains(compareHost)) {
       compareHost = document.createElement("div");
       compareHost.id = CFG.ui.compareHostId;
+      if (Design) {
+        compareHost.setAttribute("data-theme", Design.detectHostTheme());
+        if (!stopThemeObs) {
+          stopThemeObs = Design.observeHostTheme(applyHostTheme);
+        }
+      }
       compareShadow = compareHost.attachShadow({ mode: "open" });
       (document.body || document.documentElement).appendChild(compareHost);
     }

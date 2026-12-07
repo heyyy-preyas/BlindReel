@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BlindReel Visual Preview</title>
+  <link rel="stylesheet" href="../lib/tokens.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: #E5E5EA;
+      color: #000000;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+    h2.preview-heading {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #1C1C1E;
+    }
+    .row-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      align-items: flex-start;
+    }
+    .theme-box {
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+    .theme-light {
+      --bg: #F2F2F7;
+      --surface: #FFFFFF;
+      --surface-2: #F2F2F7;
+      --separator: rgba(60, 60, 67, 0.18);
+      --label: #000000;
+      --label-2: rgba(60, 60, 67, 0.62);
+      --label-3: rgba(60, 60, 67, 0.32);
+      --accent: #007AFF;
+      --accent-tint: rgba(0, 122, 255, 0.16);
+      --green: #34C759;
+      --green-ink: #1B7A34;
+      --green-tint: rgba(52, 199, 89, 0.14);
+      --orange: #FF9500;
+      --orange-ink: #B25000;
+      --orange-tint: rgba(255, 149, 0, 0.14);
+      --red: #FF3B30;
+      --glass-bg: rgba(255, 255, 255, 0.72);
+      --glass-border: rgba(0, 0, 0, 0.06);
+      --glass-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25), 0 8px 30px rgba(0, 0, 0, 0.12);
+      background: var(--bg);
+      color: var(--label);
+    }
+    .theme-dark {
+      --bg: #000000;
+      --surface: #1C1C1E;
+      --surface-2: #2C2C2E;
+      --separator: rgba(84, 84, 88, 0.55);
+      --label: #FFFFFF;
+      --label-2: rgba(235, 235, 245, 0.62);
+      --label-3: rgba(235, 235, 245, 0.32);
+      --accent: #0A84FF;
+      --accent-tint: rgba(10, 132, 255, 0.16);
+      --green: #30D158;
+      --green-ink: #30D158;
+      --green-tint: rgba(48, 209, 88, 0.16);
+      --orange: #FF9F0A;
+      --orange-ink: #FF9F0A;
+      --orange-tint: rgba(255, 159, 10, 0.16);
+      --red: #FF453A;
+      --glass-bg: rgba(28, 28, 30, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25), 0 8px 30px rgba(0, 0, 0, 0.28);
+      background: var(--bg);
+      color: var(--label);
+    }
+    .backdrop-light {
+      background: #FAFAFA;
+      padding: 24px;
+      border-radius: 20px;
+      position: relative;
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+    .backdrop-dark {
+      background: #121212;
+      padding: 24px;
+      border-radius: 20px;
+      position: relative;
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .mock-tile {
+      width: 140px;
+      height: 220px;
+      border-radius: 12px;
+      background: #3A3A3C;
+      position: relative;
+      overflow: hidden;
+    }
+    .backdrop-light .mock-tile {
+      background: #D1D1D6;
+    }
+    .mock-chip {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 20px;
+      backdrop-filter: blur(12px) saturate(180%);
+    }
+    .mock-chip-light {
+      background: rgba(255, 255, 255, 0.72);
+      color: #000000;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+    }
+    .mock-chip-dark {
+      background: rgba(28, 28, 30, 0.72);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .report-frame {
+      width: 100%;
+      max-width: 920px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+    iframe.surface-frame {
+      border: none;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <section id="sec-popup">
+    <h2 class="preview-heading">1. Popup (Light &amp; Dark)</h2>
+    <div class="row-grid" id="popup-mounts"></div>
+  </section>
+
+  <section id="sec-inpage">
+    <h2 class="preview-heading">2. In-Page Rating Card, Compare Panel &amp; Grid Chips (Light &amp; Dark Backdrops)</h2>
+    <div class="row-grid">
+      <div class="backdrop-light" id="inpage-light">
+        <div class="mock-tile">
+          <span class="mock-chip mock-chip-light">4</span>
+        </div>
+        <div class="mock-tile">
+          <span class="mock-chip mock-chip-light">You 4 · #2</span>
+        </div>
+      </div>
+      <div class="backdrop-dark" id="inpage-dark">
+        <div class="mock-tile">
+          <span class="mock-chip mock-chip-dark">5</span>
+        </div>
+        <div class="mock-tile">
+          <span class="mock-chip mock-chip-dark">You 5 · #1</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sec-report">
+    <h2 class="preview-heading">3. Report Page (Light &amp; Dark)</h2>
+    <div class="row-grid" id="report-mounts"></div>
+  </section>
+
+  <script src="../lib/design.js"></script>
+  <script>
+    const D = window.BlindReelDesign;
+
+    function buildPopupMock(themeClass, ratedCount, totalCount) {
+      const wrap = document.createElement("div");
+      wrap.className = `theme-box ${themeClass}`;
+      wrap.style.width = "320px";
+      const pct = Math.round((ratedCount / totalCount) * 100);
+      wrap.innerHTML = `
+        <div style="padding:16px; display:flex; flex-direction:column; gap:16px; background:var(--bg); color:var(--label);">
+          <header style="display:flex; align-items:center; gap:12px; padding:0 4px;">
+            <img src="../icons/icon48.png" width="28" height="28" style="border-radius:7px;" alt="">
+            <div>
+              <div style="font-size:17px; font-weight:600; letter-spacing:-0.01em; line-height:1.2;">BlindReel</div>
+              <div style="font-size:13px; color:var(--label-2);">Judge reels without the numbers</div>
+            </div>
+          </header>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div style="background:var(--surface); border-radius:14px; overflow:hidden;">
+              <div style="min-height:44px; padding:10px 16px; display:flex; align-items:center; justify-content:space-between;">
+                <span style="font-size:15px;">Blind mode</span>
+                <span style="width:44px; height:26px; background:var(--green); border-radius:999px; position:relative; display:inline-block;">
+                  <span style="position:absolute; width:22px; height:22px; top:2px; left:20px; background:#fff; border-radius:50%; box-shadow:0 1px 3px rgba(0,0,0,0.22);"></span>
+                </span>
+              </div>
+            </div>
+            <p style="font-size:13px; color:var(--label-2); padding:0 16px;">Hides likes, comments, shares, saves and views.</p>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div style="background:var(--surface); border-radius:14px; overflow:hidden;">
+              <div style="padding:10px 16px; display:flex; flex-direction:column; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:15px;">Rated</span>
+                  <span style="font-size:13px; color:var(--label-2); font-variant-numeric:tabular-nums;">${ratedCount} of ${totalCount}</span>
+                </div>
+                <div style="height:4px; background:var(--surface-2); border-radius:999px; overflow:hidden;">
+                  <div style="height:100%; width:${pct}%; background:var(--accent); border-radius:999px;"></div>
+                </div>
+              </div>
+              <div style="border-top:1px solid var(--separator); margin-left:16px;"></div>
+              <div style="min-height:44px; padding:10px 16px; display:flex; align-items:center; justify-content:space-between; color:${ratedCount ? "var(--label)" : "var(--label-3)"};">
+                <span style="font-size:15px;">Open report</span>
+                <span style="display:inline-flex; color:var(--label-3);">${D.iconHtml("chevronRight", 16)}</span>
+              </div>
+            </div>
+            ${ratedCount === 0 ? `<p style="font-size:13px; color:var(--label-2); padding:0 16px;">Rate at least 1 reel on this profile to open its report.</p>` : ""}
+          </div>
+          <div style="background:var(--surface); border-radius:14px; overflow:hidden;">
+            <div style="min-height:44px; padding:10px 16px; display:flex; align-items:center; justify-content:space-between;">
+              <span style="font-size:15px;">All profiles &amp; backup</span>
+              <span style="display:inline-flex; color:var(--label-3);">${D.iconHtml("chevronRight", 16)}</span>
+            </div>
+          </div>
+          <p style="font-size:13px; color:var(--label-2); padding:4px 16px 0; display:flex; align-items:center; gap:6px;"><span style="width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;"></span>Active on this tab</p>
+        </div>
+      `;
+      return wrap;
+    }
+
+    function buildRatingShadowMount(theme) {
+      const host = document.createElement("div");
+      host.setAttribute("data-theme", theme);
+      const sr = host.attachShadow({ mode: "open" });
+      sr.innerHTML = `
+        <style>
+          ${D.SHADOW_BASE_CSS}
+          .card { width:244px; border-radius:20px; padding:12px; display:flex; flex-direction:column; gap:10px; }
+          .header { display:flex; justify-content:space-between; align-items:center; }
+          .title { font-size:13px; font-weight:600; letter-spacing:-0.01em; }
+          .icon-btn { background:transparent; border:none; color:var(--label-2); width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; }
+          .scores { display:grid; grid-template-columns:repeat(5,1fr); padding:2px; gap:2px; background:var(--surface-2); border-radius:10px; }
+          .score-btn { height:28px; border:none; border-radius:8px; background:transparent; color:var(--label); font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+          .score-btn.is-selected { background:var(--accent); color:#fff; }
+          .hint { font-size:11px; color:var(--label-2); padding-left:2px; }
+          .tags { display:flex; flex-wrap:wrap; gap:6px; }
+          .tag { border:1px solid var(--separator); color:var(--label-2); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:500; }
+          .tag.is-sel { background:var(--accent-tint); color:var(--accent); border-color:transparent; font-weight:600; }
+          .note { width:100%; background:var(--surface-2); color:var(--label); border:none; border-radius:10px; padding:8px 10px; font-size:13px; }
+          .footer { display:flex; justify-content:space-between; align-items:center; }
+          .reveal { color:var(--accent); font-size:13px; font-weight:500; display:inline-flex; align-items:center; gap:5px; }
+          .saved { font-size:11px; color:var(--label-2); display:inline-flex; align-items:center; gap:4px; }
+          .group { background:var(--surface-2); border-radius:14px; overflow:hidden; }
+          .rrow { display:flex; justify-content:space-between; padding:7px 10px; font-size:12px; font-variant-numeric:tabular-nums; position:relative; }
+          .rrow + .rrow::before { content:""; position:absolute; top:0; left:10px; right:0; height:1px; background:var(--separator); }
+          .verdict { display:inline-block; background:var(--green-tint); color:var(--green-ink); border-radius:999px; padding:3px 9px; font-size:11px; font-weight:600; }
+          .pill { border-radius:999px; padding:7px 12px; display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:600; margin-top:10px; }
+        </style>
+        <div class="card glass">
+          <div class="header">
+            <span class="title">Rate this reel</span>
+            <button class="icon-btn" aria-label="Minimize">${D.iconHtml("minus", 16)}</button>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <div class="scores">
+              <button class="score-btn">1</button>
+              <button class="score-btn">2</button>
+              <button class="score-btn">3</button>
+              <button class="score-btn is-selected">4</button>
+              <button class="score-btn">5</button>
+            </div>
+            <span class="hint">Keys 1-5</span>
+          </div>
+          <div class="tags">
+            <span class="tag is-sel">Hook</span>
+            <span class="tag">Pacing</span>
+            <span class="tag is-sel">Audio</span>
+            <span class="tag">Caption</span>
+            <span class="tag">Visuals</span>
+          </div>
+          <input class="note" value="Strong opening 2s" readonly>
+          <div class="footer">
+            <span class="reveal">${D.iconHtml("eyeOff", 15)}<span>Hide</span></span>
+            <span class="saved"><span style="color:var(--green); display:inline-flex;">${D.iconHtml("check", 13)}</span>Saved</span>
+          </div>
+          <div class="group">
+            <div class="rrow"><span style="color:var(--label-2);">Views</span><span style="font-weight:600;">142.3K</span></div>
+            <div class="rrow"><span style="color:var(--label-2);">Likes</span><span style="font-weight:600;">8.4K</span></div>
+            <div class="rrow"><span style="color:var(--label-2);">Comments</span><span style="font-weight:600;">312</span></div>
+            <div class="rrow"><span style="color:var(--label-2);">Performance rank</span><span style="font-weight:600;">#2 of 9</span></div>
+          </div>
+          <div><span class="verdict">Matches</span></div>
+        </div>
+        <div class="pill glass"><span>BlindReel</span><span style="color:var(--label-2); font-weight:500;">4/5</span><span style="color:var(--label-2); display:inline-flex;">${D.iconHtml("chevronRight", 14)}</span></div>
+      `;
+      return host;
+    }
+
+    function buildCompareShadowMount(theme) {
+      const host = document.createElement("div");
+      host.setAttribute("data-theme", theme);
+      const sr = host.attachShadow({ mode: "open" });
+      sr.innerHTML = `
+        <style>
+          ${D.SHADOW_BASE_CSS}
+          .panel { width:320px; border-radius:20px; display:flex; flex-direction:column; overflow:hidden; }
+          .ph { padding:14px 16px 12px; border-bottom:1px solid var(--separator); display:flex; justify-content:space-between; align-items:center; }
+          .sum { padding:14px 16px; border-bottom:1px solid var(--separator); display:flex; flex-direction:column; gap:10px; }
+          .stats { display:grid; grid-template-columns:1fr 1fr; }
+          .col { display:flex; flex-direction:column; gap:2px; }
+          .col + .col { border-left:1px solid var(--separator); padding-left:14px; }
+          .lbl { font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color:var(--label-2); font-weight:500; }
+          .num { font-size:34px; font-weight:600; line-height:1.1; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; }
+          .list-wrap { padding:12px; }
+          .group { background:var(--surface); border-radius:14px; overflow:hidden; }
+          .row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; font-size:13px; position:relative; }
+          .row + .row::before { content:""; position:absolute; top:0; left:12px; right:0; height:1px; background:var(--separator); }
+          .rlbl { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+          .rright { display:flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums; }
+          .pf { padding:10px 16px; border-top:1px solid var(--separator); display:flex; justify-content:space-between; align-items:center; }
+        </style>
+        <div class="panel glass">
+          <div class="ph">
+            <span style="font-size:17px; font-weight:600;">Compare</span>
+            <span style="color:var(--label-2); display:inline-flex;">${D.iconHtml("x", 16)}</span>
+          </div>
+          <div class="sum">
+            <div class="stats">
+              <div class="col"><span class="lbl">Accuracy</span><span class="num">82%</span></div>
+              <div class="col"><span class="lbl">Hit rate</span><span class="num">75%</span></div>
+            </div>
+            <p style="font-size:13px; color:var(--label-2);">Your blind ratings track views closely — 75% of your 4–5 picks beat the median views.</p>
+          </div>
+          <div class="list-wrap">
+            <div class="group">
+              <div class="row">
+                <span class="rlbl">Morning light setup</span>
+                <span class="rright"><span class="grade-chip grade-5">You 5</span><span style="font-size:11px;color:var(--label-2);">240K #1</span><span style="color:var(--green);display:inline-flex;">${D.iconHtml("check", 14)}</span></span>
+              </div>
+              <div class="row">
+                <span class="rlbl">Color grading breakdown</span>
+                <span class="rright"><span class="grade-chip grade-4">You 4</span><span style="font-size:11px;color:var(--label-2);">142K #2</span><span style="color:var(--green);display:inline-flex;">${D.iconHtml("check", 14)}</span></span>
+              </div>
+              <div class="row">
+                <span class="rlbl">Slow build acoustic</span>
+                <span class="rright"><span class="grade-chip grade-4">You 4</span><span style="font-size:11px;color:var(--label-2);">18K #7</span><span style="color:var(--orange);display:inline-flex;">${D.iconHtml("arrowUp", 14)}</span></span>
+              </div>
+              <div class="row">
+                <span class="rlbl">Clickbait hook clip</span>
+                <span class="rright"><span class="grade-chip grade-2">You 2</span><span style="font-size:11px;color:var(--label-2);">95K #3</span><span style="color:var(--orange);display:inline-flex;">${D.iconHtml("arrowDown", 14)}</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="pf">
+            <span style="font-size:11px; color:var(--label-2);">@creator · 9 rated</span>
+            <span style="font-size:13px; font-weight:600; color:var(--accent); display:inline-flex; align-items:center; gap:4px;">Open full report ${D.iconHtml("chevronRight", 14)}</span>
+          </div>
+        </div>
+      `;
+      return host;
+    }
+
+    function buildReportMock(themeClass) {
+      const wrap = document.createElement("div");
+      wrap.className = `report-frame ${themeClass}`;
+      wrap.innerHTML = `
+        <div style="background:var(--bg); color:var(--label);">
+          <header class="glass" style="border-top:none; border-left:none; border-right:none; box-shadow:none; border-bottom:1px solid var(--separator); padding:12px 16px; display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span style="font-size:15px; font-weight:600;">BlindReel</span>
+              <span style="background:var(--surface-2); border:1px solid var(--separator); border-radius:999px; padding:4px 10px; font-size:13px; display:inline-flex; align-items:center; gap:5px;">@creator ${D.iconHtml("chevronDown", 14)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div style="background:var(--surface-2); border-radius:10px; padding:2px; display:inline-flex; gap:2px;">
+                <span style="padding:4px 10px; font-size:13px; color:var(--label-2);">Blind</span>
+                <span style="padding:4px 10px; font-size:13px; font-weight:600; background:var(--accent); color:#fff; border-radius:8px;">Revealed</span>
+              </div>
+              <span style="background:var(--surface-2); border-radius:10px; padding:6px 10px; font-size:13px; font-weight:500; display:inline-flex; align-items:center; gap:4px;">Export ${D.iconHtml("chevronDown", 14)}</span>
+              <span style="background:var(--surface-2); border-radius:10px; width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center;">${D.iconHtml("more", 15)}</span>
+            </div>
+          </header>
+          <div style="padding:20px 16px; display:flex; flex-direction:column; gap:16px;">
+            <div>
+              <div style="font-size:22px; font-weight:600; letter-spacing:-0.01em;">@creator</div>
+              <div style="font-size:13px; color:var(--label-2);">9 rated of 13 seen</div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">
+              <div style="background:var(--surface); border-radius:20px; padding:16px;"><div style="font-size:11px; text-transform:uppercase; color:var(--label-2);">Reels rated</div><div style="font-size:34px; font-weight:600; font-variant-numeric:tabular-nums;">9</div></div>
+              <div style="background:var(--surface); border-radius:20px; padding:16px;"><div style="font-size:11px; text-transform:uppercase; color:var(--label-2);">Accuracy</div><div style="font-size:34px; font-weight:600; font-variant-numeric:tabular-nums;">82%</div></div>
+              <div style="background:var(--surface); border-radius:20px; padding:16px;"><div style="font-size:11px; text-transform:uppercase; color:var(--label-2);">Hit rate</div><div style="font-size:34px; font-weight:600; font-variant-numeric:tabular-nums;">75%</div></div>
+            </div>
+            <div style="background:var(--surface); border-radius:20px; padding:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <span style="font-size:17px; font-weight:600;">Ranking</span>
+                <div style="background:var(--surface-2); border-radius:10px; padding:2px; display:inline-flex;">
+                  <span style="padding:4px 10px; font-size:12px; font-weight:600; background:var(--surface); border-radius:8px;">By your score</span>
+                  <span style="padding:4px 10px; font-size:12px; color:var(--label-2);">By performance</span>
+                </div>
+              </div>
+              <table style="width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums;">
+                <thead><tr style="border-bottom:1px solid var(--separator); color:var(--label-2); font-size:11px; text-transform:uppercase;"><th style="text-align:right;padding:8px;">#</th><th style="text-align:left;padding:8px;">Reel</th><th style="text-align:left;padding:8px;">Score</th><th style="text-align:left;padding:8px;">Tags</th><th style="text-align:right;padding:8px;">Views</th><th style="text-align:right;padding:8px;">Perf #</th><th style="text-align:left;padding:8px;">Match</th></tr></thead>
+                <tbody>
+                  <tr style="height:52px; border-bottom:1px solid var(--separator);"><td style="text-align:right;padding:8px;">#1</td><td style="padding:8px; font-weight:500;">Morning light setup</td><td style="padding:8px;"><span class="grade-chip grade-5">5/5</span></td><td style="padding:8px;"><span style="border:1px solid var(--separator);border-radius:999px;padding:2px 7px;font-size:11px;color:var(--label-2);">Hook</span></td><td style="text-align:right;padding:8px;">240K</td><td style="text-align:right;padding:8px;">#1</td><td style="padding:8px;color:var(--green-ink);font-weight:600;">Matches</td></tr>
+                  <tr style="height:52px; border-bottom:1px solid var(--separator);"><td style="text-align:right;padding:8px;">#2</td><td style="padding:8px; font-weight:500;">Slow build acoustic</td><td style="padding:8px;"><span class="grade-chip grade-4">4/5</span></td><td style="padding:8px;"><span style="border:1px solid var(--separator);border-radius:999px;padding:2px 7px;font-size:11px;color:var(--label-2);">Audio</span></td><td style="text-align:right;padding:8px;">18K</td><td style="text-align:right;padding:8px;">#7</td><td style="padding:8px;color:var(--orange-ink);font-weight:600;">Underrated</td></tr>
+                  <tr style="height:52px;"><td style="text-align:right;padding:8px;">#3</td><td style="padding:8px; font-weight:500;">Clickbait hook clip</td><td style="padding:8px;"><span class="grade-chip grade-2">2/5</span></td><td style="padding:8px;"><span style="border:1px solid var(--separator);border-radius:999px;padding:2px 7px;font-size:11px;color:var(--label-2);">Pacing</span></td><td style="text-align:right;padding:8px;">95K</td><td style="text-align:right;padding:8px;">#3</td><td style="padding:8px;color:var(--orange-ink);font-weight:600;">Overrated</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="background:var(--surface); border-radius:20px; padding:16px; display:flex; flex-direction:column; gap:8px;">
+              <span style="font-size:17px; font-weight:600;">What works</span>
+              <div style="display:flex; align-items:center; gap:12px; font-size:13px;"><span style="width:72px;">Hook</span><div style="flex:1;height:6px;background:var(--surface-2);border-radius:999px;overflow:hidden;"><div style="width:100%;height:100%;background:var(--accent);border-radius:999px;"></div></div><span style="width:32px;text-align:right;color:var(--label-2);">6</span></div>
+              <div style="display:flex; align-items:center; gap:12px; font-size:13px;"><span style="width:72px;">Audio</span><div style="flex:1;height:6px;background:var(--surface-2);border-radius:999px;overflow:hidden;"><div style="width:66%;height:100%;background:var(--accent);border-radius:999px;"></div></div><span style="width:32px;text-align:right;color:var(--label-2);">4</span></div>
+            </div>
+          </div>
+        </div>
+      `;
+      return wrap;
+    }
+
+    const params = new URLSearchParams(location.search);
+    const only = params.get("only");
+    if (only) {
+      ["popup", "inpage", "report"].forEach((name) => {
+        if (name !== only) {
+          const el = document.getElementById(`sec-${name}`);
+          if (el) el.style.display = "none";
+        }
+      });
+    }
+
+    const popupMounts = document.getElementById("popup-mounts");
+    popupMounts.append(
+      buildPopupMock("theme-light", 9, 13),
+      buildPopupMock("theme-dark", 9, 13),
+      buildPopupMock("theme-light", 0, 4)
+    );
+
+    document.getElementById("inpage-light").append(
+      buildRatingShadowMount("light"),
+      buildCompareShadowMount("light")
+    );
+    document.getElementById("inpage-dark").append(
+      buildRatingShadowMount("dark"),
+      buildCompareShadowMount("dark")
+    );
+
+    document.getElementById("report-mounts").append(
+      buildReportMock("theme-light"),
+      buildReportMock("theme-dark")
+    );
+  </script>
+</body>
+</html>
